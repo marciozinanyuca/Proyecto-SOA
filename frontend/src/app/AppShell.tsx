@@ -18,6 +18,8 @@ interface AppShellProps {
   readonly usuario: UsuarioSesion | null;
   readonly onLogout: () => Promise<void>;
   readonly cerrandoSesion: boolean;
+  readonly theme: 'light' | 'dark';
+  readonly onThemeChange: (theme: 'light' | 'dark') => void;
   readonly children: ReactNode;
 }
 
@@ -29,6 +31,8 @@ export function AppShell({
   usuario,
   onLogout,
   cerrandoSesion,
+  theme,
+  onThemeChange,
   children,
 }: AppShellProps) {
   const presentation = sourcePresentation(source);
@@ -143,11 +147,37 @@ const menuVisible = navigation.filter(
             </div>
           </div>
 
-          <div className="theme-label">
-            <NavigationIcon kind="sun" />
-            <span>Modo<br /><strong>Claro</strong></span>
-          </div>
+<div className="theme-switch" role="group" aria-label="Seleccionar tema">
 
+  <button
+    type="button"
+    className={`theme-button ${theme === 'light' ? 'is-active' : ''}`}
+    aria-pressed={theme === 'light'}
+    onClick={() => {
+      onThemeChange('light');
+      document.documentElement.setAttribute('data-theme', 'light');
+      document.documentElement.style.colorScheme = 'light';
+      localStorage.setItem('ecoinvest-theme', 'light');
+    }}
+  >
+    ☀ Claro
+  </button>
+
+  <button
+    type="button"
+    className={`theme-button ${theme === 'dark' ? 'is-active' : ''}`}
+    aria-pressed={theme === 'dark'}
+    onClick={() => {
+      onThemeChange('dark');
+      document.documentElement.setAttribute('data-theme', 'dark');
+      document.documentElement.style.colorScheme = 'dark';
+      localStorage.setItem('ecoinvest-theme', 'dark');
+    }}
+  >
+    ☾ Oscuro
+  </button>
+
+</div>
           {usuario ? (
             <div style={{
               display: 'flex',

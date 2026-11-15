@@ -29,3 +29,32 @@
   --space-8: 2rem;
   --sidebar-width: 17rem;
 }
+/* ==============================
+   MODO OSCURO
+================================ */
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-canvas: #0f172a;
+  --color-surface: #1e293b;
+
+  --color-text: #f1f5f9;
+  --color-text-secondary: #cbd5e1;
+  --color-text-muted: #94a3b8;
+
+  --color-border: #334155;
+
+  --color-primary: #34d399;
+  --color-primary-strong: #10b981;
+  --color-primary-accent: #6ee7b7;
+
+  --color-primary-soft: #064e3b;
+  --color-primary-border: #047857;
+
+  --color-secondary: #22d3ee;
+  --color-secondary-accent: #67e8f9;
+  --color-secondary-soft: #164e63;
+
+  --shadow-panel: 0 1px 3px rgb(0 0 0 / 25%);
+}

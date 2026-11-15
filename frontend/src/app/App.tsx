@@ -16,6 +16,21 @@ import { featureAccess } from '../api/source';
 
 export function App() {
   const [hash, setHash] = useState(window.location.hash);
+
+    // Control del tema
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    return localStorage.getItem('ecoinvest-theme') === 'dark'
+      ? 'dark'
+      : 'light';
+  });
+
+  // Aplicar tema al documento
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.style.colorScheme = theme;
+    localStorage.setItem('ecoinvest-theme', theme);
+  }, [theme]);
+
   const [menuOpen, setMenuOpen] = useState(false);
   const [usuario, setUsuario] = useState<UsuarioSesion | null>(null);
   const [cargandoSesion, setCargandoSesion] = useState(true);
@@ -178,6 +193,8 @@ export function App() {
       usuario={usuario}
       onLogout={cerrarSesion}
       cerrandoSesion={cerrandoSesion}
+      theme={theme}
+      onThemeChange={setTheme}
     >
       <main
         className="workspace"
