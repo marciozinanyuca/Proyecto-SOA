@@ -1,0 +1,66 @@
+/* Dashboard filters use the same field treatment as the Explorer dropdowns. */
+.dashboard-page .dash-filter-grid input,
+.dashboard-page .dash-filter-grid select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.5rem;
+  background-color: #f8fafc;
+  color: #0f2747;
+  font: inherit;
+  line-height: 1.25;
+}
+
+.dashboard-page .dash-filter-grid .eyebrow {
+  text-transform: uppercase;
+}
+
+.dashboard-page .dash-filter-grid select {
+  padding-right: 2.5rem;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%;
+  background-repeat: no-repeat;
+  background-size: 5px 5px;
+  appearance: none;
+}
+
+.dashboard-page .dash-filter-grid input[list] {
+  padding-right: 2.5rem;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%;
+  background-repeat: no-repeat;
+  background-size: 5px 5px;
+}
+
+.dashboard-page .dash-filter-grid input[type='number'][list] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.dashboard-page .dash-filter-grid input[type='number'][list]::-webkit-inner-spin-button,
+.dashboard-page .dash-filter-grid input[type='number'][list]::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+.dashboard-page .dash-filter-grid input:focus-visible,
+.dashboard-page .dash-filter-grid select:focus-visible {
+  outline: 3px solid #14b8a6;
+  outline-offset: 2px;
+}
+
+.dashboard-page .dash-filter-grid input:disabled,
+.dashboard-page .dash-filter-grid select:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+html[data-theme='dark'] .dashboard-page .dash-filter-grid input,
+html[data-theme='dark'] .dashboard-page .dash-filter-grid select {
+  border-color: #475569;
+  background-color: #172335;
+  color: #e2e8f0;
+}

@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { createLatestRequest } from '../../api/requests';
 import type { SourceConfig } from '../../api/source';
-import { LkgNotice } from '../../components/LkgNotice';
-import { httpYearSuggestions, sectors, years, scenarios, stateMessage } from '../dashboard/dashboardModel';
+import { displayCode } from '../../utils/displayCode';
+import { sectors, years, scenarios, stateMessage } from '../dashboard/dashboardModel';
 import type { DashboardQuery, DashboardSnapshot } from '../dashboard/dashboardModel';
 import { coordinateState, createExplorerIndex, explorerSpatial, filterIndexedExplorer, initialSelection, loadExplorer, pagePointGroups, paginateExplorer, previousHttpSelection, previousSelection } from './exploradorModel';
 import type { ExplorerPointGroup } from './exploradorModel';
 import type { ExplorerScenario } from './exploradorModel';
 import './ExploradorPage.css';
+import './ExploradorListTable.css';
 
 function matchesActivity(value: string | undefined, query: string): boolean {
   if (!query) return true;
@@ -50,7 +51,7 @@ export function ExploradorPage({ source }: { readonly source: SourceConfig }) {
   const index = useMemo(() => createExplorerIndex(settled), [settled]);
   const baseEntries = useMemo(() => filterIndexedExplorer(index, state, search), [index, state, search]);
   const activityOptions = useMemo(() => [...new Set(index?.entries.flatMap(({ row }) => row.actividad?.trim() ? [row.actividad] : []) ?? [])].sort((a, b) => a.localeCompare(b, 'es')), [index]);
-  const yearOptions = useMemo(() => [...new Set([...httpYearSuggestions.map(String), ...(index?.entries.flatMap(({ row }) => row.anio === undefined || row.anio === null ? [] : [String(row.anio)]) ?? [])])].sort((a, b) => Number(a) - Number(b)), [index]);
+  const yearOptions = useMemo(() => [...new Set(index?.entries.flatMap(({ row }) => row.anio === undefined || row.anio === null ? [] : [String(row.anio)]) ?? [])].sort((a, b) => Number(a) - Number(b)), [index]);
   const entries = useMemo(() => baseEntries?.filter(({ row }) =>
     matchesActivity(row.actividad, activityFilter)
     && (!yearFilter || String(row.anio ?? '') === yearFilter)
@@ -82,16 +83,15 @@ export function ExploradorPage({ source }: { readonly source: SourceConfig }) {
     <div className="explorer-demo"><strong>{isMock ? 'MODO DEMOSTRACIÓN — DATOS ARTIFICIALES' : 'MODO HTTP — RESPUESTA COMPARTIDA DEL BACKEND'}</strong><span>{isMock ? 'Offline · sin backend ni cartografía externa' : 'Sin consultas adicionales ni cartografía externa'}</span></div>
     <section className="surface explorer-filters" aria-label="Filtros del Explorador">
       <form onSubmit={submit}><div className="explorer-filter-grid">
-        <label>{isMock ? 'ACTIVIDAD / SECTOR' : 'ACTIVIDAD · FILTRO LOCAL'}<input required={isMock} list={isMock ? 'explorer-demo-sectors' : 'explorer-activity-options'} value={isMock ? draft.sector : activityFilter} placeholder={isMock ? 'Escribe o selecciona' : 'Todas las actividades'} disabled={!isMock && all === undefined} onChange={e => { if (isMock) setDraft({ ...draft, sector: e.target.value }); else { setActivityFilter(e.target.value); resetSelection(); } }} />{isMock ? <datalist id="explorer-demo-sectors">{sectors.map(value => <option key={value} value={value} />)}</datalist> : <datalist id="explorer-activity-options">{activityOptions.map(value => <option key={value} value={value} />)}</datalist>}</label>
-        <label>{isMock ? 'AÑO DE INICIO' : 'AÑO DE INICIO · FILTRO LOCAL'}<input required={isMock} type="number" step="1" list={isMock ? 'explorer-demo-years' : 'explorer-year-options'} value={isMock ? draft.anio : yearFilter} placeholder={isMock ? undefined : 'Todos los años'} disabled={!isMock && all === undefined} onChange={e => { if (isMock) setDraft({ ...draft, anio: e.target.valueAsNumber }); else { setYearFilter(e.target.value); resetSelection(); } }} />{isMock ? <datalist id="explorer-demo-years">{years.map(value => <option key={value} value={value} />)}</datalist> : <datalist id="explorer-year-options">{yearOptions.map(value => <option key={value} value={value} />)}</datalist>}</label>
-        <label>ESTADO · FILTRO LOCAL<select disabled={all === undefined} value={state} onChange={e => { setState(e.target.value); resetSelection(); setZoom(1); }}><option value="">Todos los estados</option>{states.map(value => <option key={value}>{value}</option>)}</select></label>
+        <label>Sector<select className="explorer-filter-select" required={isMock} value={isMock ? draft.sector : activityFilter} disabled={!isMock && all === undefined} onChange={e => { if (isMock) setDraft({ ...draft, sector: e.target.value }); else { setActivityFilter(e.target.value); resetSelection(); } }}><option value="">{isMock ? 'Selecciona un sector' : 'Todos los sectores'}</option>{(isMock ? sectors : activityOptions).map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+        <label>Año<select className="explorer-filter-select" required={isMock} value={isMock ? String(draft.anio) : yearFilter} disabled={!isMock && all === undefined} onChange={e => { if (isMock) setDraft({ ...draft, anio: Number(e.target.value) }); else { setYearFilter(e.target.value); resetSelection(); } }}><option value="">{isMock ? 'Selecciona un año' : 'Todos los años'}</option>{(isMock ? years.map(String) : yearOptions).map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+        <label>Estado<select className="explorer-filter-select" disabled={all === undefined} value={state} onChange={e => { setState(e.target.value); resetSelection(); setZoom(1); }}><option value="">Todos los estados</option>{states.map(value => <option key={value}>{value}</option>)}</select></label>
         {isMock && <button className="explorer-primary" type="submit">Consultar demostración</button>}
       </div><p>{isMock ? 'FECHA_INICIO, no fecha de aprobación. Sectores y años limitados a los mocks aprobados.' : 'Selección efectiva del Dashboard. Los filtros de estado y búsqueda son locales. No se vuelve a consultar al proveedor.'}</p></form>
       {isMock && <details className="explorer-tools"><summary>Escenario de demostración</summary><label>Respuesta artificial<select value={scenario} onChange={e => setScenario(e.target.value as ExplorerScenario)}><option value="coordinates">Coordenadas artificiales: válidas, ausentes y fuera de rango</option>{scenarios.map(item => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label><p>El escenario de coordenadas añade fixtures separados. La selección heredada del Dashboard no se completa con ubicaciones inventadas.</p></details>}
     </section>
     <div className={`explorer-feedback explorer-feedback--${settled?.result.state ?? phase}`} role="status" aria-live="polite">{busy ? 'Cargando selección artificial…' : phase === 'cancelled' ? 'Consulta cancelada.' : phase === 'error' ? 'No se pudo completar la demostración.' : settled ? stateMessage(settled.result, isMock ? 'mock' : 'http') : 'Sin consulta previa. Obtén una respuesta manual desde Dashboard para explorar sus proyectos.'}{changed && <p>Filtros pendientes de aplicar. Se muestran {settled?.query.sector}, año de inicio {settled?.query.anio}.</p>}{!isMock && <p>Respuesta en memoria de esta sesión; sin garantía de frescura del proveedor. Hora de recepción del cliente: {settled?.receivedAt ? new Date(settled.receivedAt).toLocaleString('es-PE') : 'Sin respuesta'}.</p>}{busy && <button type="button" onClick={() => requests.current.cancel()}>Cancelar</button>}</div>
 
-    <LkgNotice source="SENACE" origin={settled?.result.data?.consultaSenace?.origen} metadata={settled?.result.data?.consultaSenace?.lkg} mock={isMock} />
     <div className="explorer-layout" aria-busy={busy}>
       <section className="surface explorer-spatial" aria-labelledby="spatial-title">
         <header className="explorer-panel-header"><div><span className="eyebrow">DISTRIBUCIÓN DE LA SELECCIÓN</span><h2 id="spatial-title">Esquema de coordenadas</h2><p>Visualización ilustrativa offline. Sin mapa base ni CRS certificado.</p></div><span className="explorer-offline">SIN SERVICIOS EXTERNOS</span></header>
@@ -127,12 +127,12 @@ export function ExploradorPage({ source }: { readonly source: SourceConfig }) {
           <div><dt>Actividad original</dt><dd>{text(row.actividad)}</dd></div>
           <div><dt>Tipo / unidad del proyecto</dt><dd>{text(row.tipo)} / {text(row.unidadProyecto)}</dd></div>
           <div><dt>Fecha de inicio original / año de inicio</dt><dd>{text(row.fechaInicio)} / {text(row.anio)}</dd></div>
-          <div><dt>Coordenadas originales</dt><dd>Latitud: {text(row.latitud)}<br />Longitud: {text(row.longitud)}<small>{coordinateState(row)} · referencia espacial no verificada</small></dd></div>
+          <div><dt>Coordenadas originales</dt><dd>Latitud: {text(row.latitud)}<br />Longitud: {text(row.longitud)}<small>{displayCode(coordinateState(row))} · referencia espacial no verificada</small></dd></div>
           <div className="explorer-state"><dt>Estado original</dt><dd>{text(row.estado)}</dd></div>
           <div><dt>Resolución original</dt><dd>{text(row.resolucion)}</dd></div>
-          <div><dt>{isMock ? 'Origen de la fila · escenario simulado' : 'Origen de la fila informado'}</dt><dd>{text(row.origen)}</dd></div>
+          <div><dt>{isMock ? 'Origen de la fila · escenario simulado' : 'Origen de la fila informado'}</dt><dd>{displayCode(row.origen)}</dd></div>
         </dl></div>}
-        <section className="explorer-quality"><h3>Procedencia y cobertura</h3><dl><div><dt>Modo</dt><dd>{isMock ? 'MOCK · ARTIFICIAL' : 'HTTP · RESPUESTA COMPARTIDA'}</dd></div><div><dt>Consulta</dt><dd>{text(settled?.result.data?.consultaSenace?.estado)}</dd></div><div><dt>{isMock ? 'Origen · simulado' : 'Origen informado'}</dt><dd>{text(settled?.result.data?.consultaSenace?.origen)}</dd></div><div><dt>Cobertura</dt><dd>{text(settled?.result.data?.consultaSenace?.cobertura)}</dd></div><div><dt>{isMock ? 'Cuerpo completo simulado' : 'Cuerpo completo informado'}</dt><dd>{settled?.result.data?.consultaSenace?.cuerpoCompleto === undefined ? 'No disponible' : settled.result.data.consultaSenace.cuerpoCompleto ? 'Sí; no certifica cobertura' : 'No'}</dd></div><div><dt>Motivo seguro</dt><dd>{text(settled?.result.reason)}</dd></div></dl><p>Sin región, expediente, elevación ni impacto económico regional acreditados. Decimales sujetos a precisión de JavaScript.</p></section>
+        <section className="explorer-quality"><h3>Procedencia y cobertura</h3><dl><div><dt>Modo</dt><dd>{isMock ? 'Modo demostración' : 'Respuesta compartida por HTTP'}</dd></div><div><dt>Consulta</dt><dd>{displayCode(settled?.result.data?.consultaSenace?.estado)}</dd></div><div><dt>{isMock ? 'Origen simulado' : 'Origen informado'}</dt><dd>{displayCode(settled?.result.data?.consultaSenace?.origen)}</dd></div><div><dt>Cobertura</dt><dd>{displayCode(settled?.result.data?.consultaSenace?.cobertura)}</dd></div><div><dt>{isMock ? 'Cuerpo completo simulado' : 'Cuerpo completo informado'}</dt><dd>{settled?.result.data?.consultaSenace?.cuerpoCompleto === undefined ? 'No disponible' : settled.result.data.consultaSenace.cuerpoCompleto ? 'Sí; no certifica cobertura' : 'No'}</dd></div><div><dt>Motivo seguro</dt><dd>{displayCode(settled?.result.reason)}</dd></div></dl><p>Sin región, expediente, elevación ni impacto económico regional acreditados. Decimales sujetos a precisión de JavaScript.</p></section>
       </aside>
     </div>
   </div>;

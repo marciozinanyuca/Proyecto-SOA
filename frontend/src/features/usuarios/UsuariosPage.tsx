@@ -167,8 +167,8 @@ export function UsuariosPage() {
         <h1>Administración de usuarios</h1>
         <p>Gestiona las cuentas y los permisos de ECOINVEST PERÚ.</p>
 
-        {error && <p role="alert" style={{ color: '#b42318' }}>{error}</p>}
-        {mensaje && <p role="status" style={{ color: '#087f5b' }}>{mensaje}</p>}
+        {error && <p className="usuarios-error" role="alert">{error}</p>}
+        {mensaje && <p className="usuarios-success" role="status">{mensaje}</p>}
 
         <h2>Registrar nuevo usuario</h2>
 

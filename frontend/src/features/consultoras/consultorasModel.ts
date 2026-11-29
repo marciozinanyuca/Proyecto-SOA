@@ -77,7 +77,9 @@ export function consultantMessage(snapshot: ConsultantSnapshot): string {
   if (snapshot.http.status === 502) return `Formato externo inválido${snapshot.http.mode === 'mock' ? ' simulado' : ''} (HTTP 502). El array de error no acredita cero consultoras.`;
   if (snapshot.http.status === 503) return `SENACE no disponible${snapshot.http.mode === 'mock' ? ' en este escenario' : ' en esta consulta'} (HTTP 503). No hay un conteo oficial conocido.`;
   if (snapshot.result.state === 'error') return 'No se obtuvo una respuesta utilizable. No se sustituyen errores por filas ni se activa una fuente alternativa.';
-  if (snapshot.result.data?.consulta.origen === 'RESPALDO_LOCAL') return `${snapshot.http.mode === 'mock' ? 'Escenario artificial: ' : ''}filas recuperadas del respaldo local. La captura es histórica y el intento API actual no fue satisfactorio. Se conservan orden, duplicados y fechas originales.`;
+  if (snapshot.result.data?.consulta.origen === 'RESPALDO_LOCAL') return snapshot.http.mode === 'mock'
+    ? 'Demostración: se simula el uso de filas guardadas de SENACE.'
+    : 'SENACE: se muestran filas recuperadas del respaldo local. Consulta su fecha y estado en Monitor de Salud SOA.';
   if (snapshot.result.warnings.some(value => value.includes('FALLO_AL_GUARDAR_RESPALDO'))) return 'Filas directas disponibles; falló la actualización del respaldo. No se acredita una nueva captura persistida.';
   if (snapshot.result.state === 'degraded') return 'Procedencia no confirmada: faltan metadatos SENACE. Las filas recibidas no se presentan como oficiales; un array vacío no certifica ausencia de consultoras.';
   if (snapshot.result.state === 'empty') return `Respuesta oficial vacía${snapshot.http.mode === 'mock' ? ' simulada' : ''} (HTTP 200). No equivale a un error del proveedor.`;

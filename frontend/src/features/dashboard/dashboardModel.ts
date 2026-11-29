@@ -6,7 +6,7 @@ import type { SourceConfig } from '../../api/source.js';
 import type { FetchLike, HttpResult } from '../../api/client.js';
 import { adaptDashboard } from '../../api/adapters/dashboard.js';
 import type { Adapted, DashboardResponse, ProyectoSenacePublico } from '../../api/types.js';
-import { ageLabel, captureLabel, usableSenace } from '../../api/lkg.js';
+import { usableSenace } from '../../api/lkg.js';
 import { createMockFetch } from '../../mocks/mockFetch.js';
 import type { DashboardDemoState, Scenario } from '../../mocks/fixtures.js';
 
@@ -17,19 +17,14 @@ export interface DashboardSnapshot {
 export const dashboardDemoStore = createDemoSelectionStore<DashboardSnapshot>();
 export const dashboardHttpStore = createDashboardSelectionStore<DashboardSnapshot>();
 
-/** Avisos de esta respuesta, no del estado global ni de una consulta nueva al Monitor. */
+/** Avisos de esta respuesta. El detalle de captura y antigüedad se consulta en Monitor. */
 export function dashboardBackupWarnings(data: DashboardResponse | undefined): string[] {
+  if (data?.consultaSenace?.origen === 'RESPALDO_LOCAL' || data?.indicadorBcrp?.origen === 'RESPALDO_LOCAL') return [];
   const warnings: string[] = [];
-  for (const [source, origin, metadata] of [
-    ['SENACE', data?.consultaSenace?.origen, data?.consultaSenace?.lkg],
-    ['BCRP', data?.indicadorBcrp?.origen, data?.indicadorBcrp?.lkg],
+  for (const [source, metadata] of [
+    ['SENACE', data?.consultaSenace?.lkg],
+    ['BCRP', data?.indicadorBcrp?.lkg],
   ] as const) {
-    if (origin === 'RESPALDO_LOCAL') {
-      const stored = metadata?.respaldo;
-      const capture = stored?.capturadoEn ? ` · captura ${captureLabel(stored.capturadoEn)}` : '';
-      const age = stored?.edadSegundos !== undefined ? ` · edad ${ageLabel(stored.edadSegundos)}` : '';
-      warnings.push(`${source}: respaldo local${capture}${age}${stored?.antiguo ? ' · respaldo antiguo' : ''}. No es una consulta nueva satisfactoria al proveedor.`);
-    }
     if (metadata?.escritura && ['IO_ERROR', 'INVALID', 'ATOMIC_MOVE_UNSUPPORTED', 'OWNERSHIP_UNAVAILABLE'].includes(metadata.escritura)) {
       warnings.push(`${source}: no se pudo actualizar el respaldo. Esto no invalida los datos directos recibidos.`);
     }
@@ -105,8 +100,17 @@ export function selectTable(rows: readonly ProyectoSenacePublico[] | undefined, 
 }
 export const displayValue = (value: number | undefined): string => value === undefined ? 'No disponible' : value.toLocaleString('es-PE');
 export function stateMessage(result: Adapted<DashboardResponse>, mode: 'mock' | 'http' = 'mock'): string {
-  if (result.state !== 'error' && (result.data?.consultaSenace?.origen === 'RESPALDO_LOCAL' || result.data?.indicadorBcrp?.origen === 'RESPALDO_LOCAL')) {
-    return `${mode === 'mock' ? 'Escenario artificial: ' : ''}datos disponibles mediante respaldo local. Revisa por separado captura, antigüedad e intento API de SENACE y BCRP; no se acredita disponibilidad externa actual.`;
+  if (result.state !== 'error') {
+    const backupSources = [
+      result.data?.consultaSenace?.origen === 'RESPALDO_LOCAL' ? 'SENACE' : undefined,
+      result.data?.indicadorBcrp?.origen === 'RESPALDO_LOCAL' ? 'BCRP' : undefined,
+    ].filter((source): source is string => source !== undefined);
+    if (backupSources.length > 0) {
+      const sources = backupSources.join(' y ');
+      return mode === 'mock'
+        ? `Demostración: se simula el uso de datos guardados de ${sources}.`
+        : `${sources}: se muestran datos recuperados del respaldo local. Consulta su fecha y estado en Monitor de Salud SOA.`;
+    }
   }
   if (mode === 'http') {
     if (result.state === 'error') return 'No se obtuvo una respuesta utilizable del backend. No se activan mocks.';
