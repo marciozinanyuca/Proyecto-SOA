@@ -35,7 +35,12 @@ spring:
 
 ecoinvest:
   snapshots:
-    enabled: false
+    enabled: true
+    directory: ${ECOINVEST_SNAPSHOT_DIR:/app/data/snapshots}
+    senace-stale-after: PT24H
+    senace-max-age: P90D
+    bcrp-stale-after: P7D
+    bcrp-max-age: P365D
 
 management:
   endpoints:
