@@ -1,0 +1,55 @@
+/* Match the Explorer dropdown treatment while keeping search freely editable. */
+.consultants-filter-select,
+.consultants-search input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.5rem;
+  background-color: #f8fafc;
+  color: #0f2747;
+  font: inherit;
+  line-height: 1.25;
+}
+
+.consultants-search-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(11rem, 0.55fr);
+  gap: 0.6rem;
+}
+
+.consultants-filter-select {
+  padding-right: 2.5rem;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%;
+  background-repeat: no-repeat;
+  background-size: 5px 5px;
+  appearance: none;
+  cursor: pointer;
+}
+
+.consultants-filter-select:focus-visible,
+.consultants-search input:focus-visible {
+  outline: 3px solid #14b8a6;
+  outline-offset: 2px;
+}
+
+.consultants-filter-select:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+html[data-theme='dark'] .consultants-filter-select,
+html[data-theme='dark'] .consultants-search input {
+  border-color: #475569;
+  background-color: #172335;
+  color: #e2e8f0;
+}
+
+@media (max-width: 620px) {
+  .consultants-search-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

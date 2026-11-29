@@ -136,6 +136,12 @@ export function AppShell({
           </nav>
 
         </div>
+        <div className="sidebar-footer">
+          <button className="theme-toggle" type="button" aria-pressed={theme === 'dark'} aria-label={`Cambiar a modo ${theme === 'dark' ? 'claro' : 'oscuro'}`} onClick={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}>
+            <NavigationIcon kind="sun" />
+            <span>Modo <strong>{theme === 'dark' ? 'Oscuro' : 'Claro'}</strong></span>
+          </button>
+        </div>
       </aside>
 
       <div className="app-body">
@@ -169,11 +175,6 @@ export function AppShell({
               </div>
             </div>
           </div>
-
-          <button className="theme-toggle" type="button" aria-pressed={theme === 'dark'} aria-label={`Cambiar a modo ${theme === 'dark' ? 'claro' : 'oscuro'}`} onClick={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}>
-            <NavigationIcon kind="sun" />
-            <span>Modo<br /><strong>{theme === 'dark' ? 'Oscuro' : 'Claro'}</strong></span>
-          </button>
 
           {usuario ? (
             <div ref={profileWrapRef} className="profile-menu-wrap" onBlur={event => { const next = event.relatedTarget; if (!(next instanceof Node) || !event.currentTarget.contains(next)) setProfileMenuOpen(false); }}>

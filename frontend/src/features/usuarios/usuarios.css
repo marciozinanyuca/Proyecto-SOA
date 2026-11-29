@@ -119,6 +119,47 @@
   width: 100%;
 }
 
+:root[data-theme='dark'] .usuarios-page h1,
+:root[data-theme='dark'] .login-page h1,
+:root[data-theme='dark'] .usuarios-page h2 {
+  color: var(--color-text);
+}
+
+:root[data-theme='dark'] .usuarios-page label,
+:root[data-theme='dark'] .login-page label,
+:root[data-theme='dark'] .usuarios-page th {
+  color: var(--color-text-secondary);
+}
+
+:root[data-theme='dark'] .usuarios-page td,
+:root[data-theme='dark'] .login-page p,
+:root[data-theme='dark'] .usuarios-page p {
+  color: var(--color-text);
+}
+
+:root[data-theme='dark'] .usuarios-page .surface,
+:root[data-theme='dark'] .login-page {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+}
+
+:root[data-theme='dark'] .usuarios-page th {
+  background: #17263b;
+}
+
+:root[data-theme='dark'] .usuarios-page td {
+  border-color: var(--color-border);
+}
+
+:root[data-theme='dark'] .usuarios-page tbody tr:hover {
+  background: #17263b;
+}
+
+.usuarios-error { color: #b42318; }
+.usuarios-success { color: #087f5b; }
+:root[data-theme='dark'] .usuarios-error { color: #fda4af; }
+:root[data-theme='dark'] .usuarios-success { color: #6ee7b7; }
+
 @media (max-width: 640px) {
   .usuarios-page .surface,
   .login-page {
