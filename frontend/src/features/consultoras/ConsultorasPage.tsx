@@ -4,6 +4,7 @@ import { NavigationIcon } from '../../components/NavigationIcon';
 import { displayCode } from '../../utils/displayCode';
 import { usableSenace } from '../../api/lkg';
 import type { SourceConfig } from '../../api/source';
+import { featureAccess } from '../../api/source';
 import { consultantFields, consultantKpis, consultantMessage, consultantScenarios, displayField, emptyFilters, filterConsultants, filterOptions, loadConsultants, paginateConsultants, usableRows } from './consultorasModel';
 import type { ConsultantFilters, ConsultantScenario, ConsultantSnapshot } from './consultorasModel';
 import './ConsultorasPage.css';
@@ -18,8 +19,10 @@ export function ConsultorasPage({ source }: { readonly source: SourceConfig }) {
   const [filters, setFilters] = useState<ConsultantFilters>({ ...emptyFilters });
   const [page, setPage] = useState(1); const [selected, setSelected] = useState<string>();
   const [suggestionsOpen, setSuggestionsOpen] = useState(false); const [activeSuggestion, setActiveSuggestion] = useState(-1);
+  const [showAllSuggestions, setShowAllSuggestions] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<string>();
   const coordinator = useRef(createLatestRequest<ConsultantSnapshot>()); const mounted = useRef(false);
+  const autoQueryTimer = useRef<number | undefined>(undefined);
   const detailHeading = useRef<HTMLHeadingElement>(null); const opener = useRef<HTMLButtonElement | null>(null);
   const settled = phase === 'settled' ? snapshot : undefined;
   const rows = usableRows(settled);
@@ -27,9 +30,9 @@ export function ConsultorasPage({ source }: { readonly source: SourceConfig }) {
   const searchSuggestions = useMemo(() => [...new Set(rows?.flatMap(row => row.razonSocial?.trim() ? [row.razonSocial] : []) ?? [])].sort((a, b) => a.localeCompare(b, 'es')), [rows]);
   const matchingSuggestions = useMemo(() => {
     const normalize = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es').trim();
-    const query = normalize(filters.search);
+    const query = showAllSuggestions ? '' : normalize(filters.search);
     return searchSuggestions.filter(value => !query || normalize(value).startsWith(query));
-  }, [filters.search, searchSuggestions]);
+  }, [filters.search, searchSuggestions, showAllSuggestions]);
   const visibleSuggestions = matchingSuggestions.slice(0, 50);
   const filtered = useMemo(() => filterConsultants(rows, filters), [rows, filters]);
   const table = paginateConsultants(filtered, page);
@@ -45,13 +48,21 @@ export function ConsultorasPage({ source }: { readonly source: SourceConfig }) {
   }
   useEffect(() => {
     mounted.current = true;
-    // HTTP solo por accion manual; no GET al montar ni en StrictMode.
     if (isMock) void load('consultorasDemoSuccess');
-    return () => { mounted.current = false; coordinator.current.cancel(); };
+    else if (featureAccess(source, 'consultoras').allowed) {
+      // Posponer un tick evita un GET duplicado durante el ciclo de efectos
+      // de React StrictMode, que limpia el primer montaje inmediatamente.
+      autoQueryTimer.current = window.setTimeout(() => { void load(scenario); }, 0);
+    }
+    return () => {
+      mounted.current = false;
+      if (autoQueryTimer.current !== undefined) window.clearTimeout(autoQueryTimer.current);
+      coordinator.current.cancel();
+    };
   }, []);
   useEffect(() => { if (chosen) detailHeading.current?.focus(); }, [chosen?.key]);
   function updateFilters(next: ConsultantFilters) { setFilters(next); setPage(1); setSelected(undefined); }
-  function chooseSuggestion(value: string) { updateFilters({ ...filters, search: value }); setSuggestionsOpen(false); setActiveSuggestion(-1); }
+  function chooseSuggestion(value: string) { updateFilters({ ...filters, search: value }); setSuggestionsOpen(true); setActiveSuggestion(-1); }
   function changePage(next: number) { setPage(next); setSelected(undefined); }
   function closeDetail() { setSelected(undefined); opener.current?.focus(); }
   function count(value: number | undefined) { return value === undefined ? 'No disponible' : value.toLocaleString('es-PE'); }
@@ -62,16 +73,16 @@ export function ConsultorasPage({ source }: { readonly source: SourceConfig }) {
     {isMock && <div className="consultants-demo"><strong>MODO DEMOSTRACIÓN — DATOS ARTIFICIALES</strong><span>Sin conexión al backend</span></div>}
     <section className="surface consultants-filters" aria-label="Filtros locales de consultoras">
       <div className="consultants-filter-grid">
-        <label className="consultants-search"><span>BÚSQUEDA LOCAL · escribe o elige una sugerencia</span><div className="consultants-search-controls"><input type="search" role="combobox" aria-autocomplete="list" aria-expanded={suggestionsOpen && visibleSuggestions.length > 0} aria-controls="consultant-name-suggestions" aria-activedescendant={activeSuggestion >= 0 ? `consultant-name-option-${activeSuggestion}` : undefined} value={filters.search} disabled={rows === undefined} placeholder="Razón social o cualquiera de los ocho campos" onFocus={() => setSuggestionsOpen(true)} onBlur={() => { window.setTimeout(() => setSuggestionsOpen(false), 120); }} onChange={event => { updateFilters({ ...filters, search: event.target.value }); setSuggestionsOpen(true); setActiveSuggestion(-1); }} onKeyDown={event => {
+        <label className="consultants-search"><span>BÚSQUEDA LOCAL · escribe o elige una sugerencia</span><div className="consultants-search-controls"><input type="text" role="combobox" aria-autocomplete="list" aria-expanded={suggestionsOpen} aria-controls="consultant-name-suggestions" aria-activedescendant={activeSuggestion >= 0 ? `consultant-name-option-${activeSuggestion}` : undefined} value={filters.search} placeholder="Razón social o cualquiera de los ocho campos" onFocus={() => { setSuggestionsOpen(true); if (searchSuggestions.includes(filters.search)) setShowAllSuggestions(true); }} onClick={() => { if (searchSuggestions.includes(filters.search)) setShowAllSuggestions(true); }} onBlur={() => { window.setTimeout(() => setSuggestionsOpen(false), 120); }} onChange={event => { setShowAllSuggestions(false); updateFilters({ ...filters, search: event.target.value }); setSuggestionsOpen(true); setActiveSuggestion(-1); }} onKeyDown={event => {
           if (event.key === 'ArrowDown' && visibleSuggestions.length) { event.preventDefault(); setSuggestionsOpen(true); setActiveSuggestion(index => Math.min(index + 1, visibleSuggestions.length - 1)); }
           else if (event.key === 'ArrowUp' && visibleSuggestions.length) { event.preventDefault(); setActiveSuggestion(index => Math.max(index - 1, 0)); }
           else if (event.key === 'Enter' && suggestionsOpen && activeSuggestion >= 0) { event.preventDefault(); chooseSuggestion(visibleSuggestions[activeSuggestion]); }
           else if (event.key === 'Escape') { setSuggestionsOpen(false); setActiveSuggestion(-1); }
-        }} />{suggestionsOpen && visibleSuggestions.length > 0 && <div className="consultants-suggestions" id="consultant-name-suggestions" role="listbox" aria-label="Razones sociales coincidentes">{visibleSuggestions.map((value, index) => <button className={`consultants-suggestion${index === activeSuggestion ? ' consultants-suggestion--active' : ''}`} id={`consultant-name-option-${index}`} key={value} type="button" role="option" aria-selected={index === activeSuggestion} onMouseDown={event => event.preventDefault()} onClick={() => chooseSuggestion(value)}>{value}</button>)}{matchingSuggestions.length > visibleSuggestions.length && <p className="consultants-suggestions-more">Mostrando {visibleSuggestions.length} de {matchingSuggestions.length} coincidencias. Escribe más para acotar la lista.</p>}</div>}</div></label>
+        }} />{suggestionsOpen && <div className="consultants-suggestions" id="consultant-name-suggestions" role="listbox" aria-label="Razones sociales coincidentes">{visibleSuggestions.length > 0 ? <>{visibleSuggestions.map((value, index) => <button className={`consultants-suggestion${index === activeSuggestion ? ' consultants-suggestion--active' : ''}`} id={`consultant-name-option-${index}`} key={value} type="button" role="option" aria-selected={index === activeSuggestion} onMouseDown={event => event.preventDefault()} onClick={() => chooseSuggestion(value)}>{value}</button>)}{matchingSuggestions.length > visibleSuggestions.length && <p className="consultants-suggestions-more">Mostrando {visibleSuggestions.length} de {matchingSuggestions.length} coincidencias. Escribe más para acotar la lista.</p>}</> : <p className="consultants-suggestions-more" role="status">{busy ? 'Cargando razones sociales…' : rows === undefined ? 'No hay sugerencias hasta recibir filas de consultoras.' : filters.search ? 'No hay coincidencias.' : 'No hay razones sociales disponibles para sugerir.'}</p>}</div>}</div></label>
         {(['actividad', 'subsector', 'tipoSolicitud'] as const).map((key, index) => <label key={key}><span>{['SECTOR', 'SUBSECTOR', 'TIPO DE SOLICITUD'][index]}</span><select className="consultants-filter-select" disabled={rows === undefined} value={filters[key]} onChange={event => updateFilters({ ...filters, [key]: event.target.value })}><option value="">Todos</option>{options[key].map(value => <option key={value} value={value}>{value}</option>)}</select></label>)}
       </div>
       <div className="consultants-filter-footer"><p>Filtros sobre filas cargadas, sin paginación de servidor ni nuevas consultas.</p><button type="button" disabled={!Object.values(filters).some(Boolean)} onClick={() => updateFilters({ ...emptyFilters })}>Limpiar filtros</button></div>
-      {!isMock && <div className="consultants-scenario"><button type="button" className="consultants-primary" disabled={busy} onClick={() => { void load(scenario); }}>{busy ? 'Consultando…' : 'Consultar'}</button>{busy && <button type="button" onClick={() => coordinator.current.cancel()}>Cancelar</button>}<p>Última consulta completada · hora local del cliente: {updatedAt ?? 'Sin consulta completada'}</p></div>}
+      {!isMock && <div className="consultants-scenario">{busy && <button type="button" onClick={() => coordinator.current.cancel()}>Cancelar</button>}<p>Última consulta completada · hora local del cliente: {updatedAt ?? 'Sin consulta completada'}</p></div>}
       {isMock && <details className="consultants-tools"><summary>Escenario de demostración</summary><div className="consultants-scenario"><label>Respuesta artificial<select value={scenario} onChange={event => setScenario(event.target.value as ConsultantScenario)}>{consultantScenarios.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label><button type="button" className="consultants-primary" onClick={() => { void load(scenario); }}>Consultar demostración</button>{busy && <button type="button" onClick={() => coordinator.current.cancel()}>Cancelar</button>}</div><p>Última consulta local: {updatedAt ?? '—'}. Cambiar el escenario requiere aplicarlo; no altera por sí solo los datos mostrados.</p></details>}
     </section>
     <div className={`consultants-feedback consultants-feedback--${settled?.result.state ?? phase}`} role="status" aria-live="polite">{busy ? isMock ? 'Cargando filas artificiales…' : 'Consultando Consultoras mediante el backend configurado…' : phase === 'cancelled' ? 'Consulta cancelada. No se publican filas de la operación cancelada.' : phase === 'error' ? 'No se pudo completar la consulta. No se activa una fuente alternativa.' : settled ? consultantMessage(settled) : 'Sin resultado. Pulsa Consultar Consultoras por HTTP para iniciar una consulta manual.'}{isMock && settled && settled.scenario !== scenario && <p>Escenario pendiente de aplicar. Los datos corresponden a {consultantScenarios.find(item => item.value === settled.scenario)?.label}.</p>}</div>
