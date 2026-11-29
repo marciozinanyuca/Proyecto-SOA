@@ -1,0 +1,36 @@
+/* Selection changes the project card, not the marker size or color. */
+.explorer-plane g[aria-pressed='true'] > .explorer-marker {
+  stroke: #fff !important;
+  stroke-width: 0.05 !important;
+  filter: none !important;
+  transform: none !important;
+}
+
+.explorer-plane g[aria-pressed='true'] > .explorer-marker:not(.explorer-marker--shared) {
+  r: 0.25 !important;
+}
+
+.explorer-plane g[aria-pressed='true'] > .explorer-marker:not(.explorer-marker--approved) {
+  fill: #e67700 !important;
+}
+
+.explorer-plane g[aria-pressed='true'] > .explorer-marker--approved {
+  fill: #059669 !important;
+}
+
+.explorer-plane g[aria-pressed='true'] {
+  transform: none !important;
+  filter: none !important;
+  outline: none !important;
+}
+
+/* Pointer selection should not leave a dark halo; keyboard focus stays visible. */
+.explorer-plane g[role='button']:focus:not(:focus-visible) > .explorer-marker {
+  filter: none !important;
+}
+
+.explorer-plane g[role='button']:focus-visible > .explorer-marker {
+  stroke: #0f766e;
+  stroke-width: 0.07;
+  filter: none;
+}

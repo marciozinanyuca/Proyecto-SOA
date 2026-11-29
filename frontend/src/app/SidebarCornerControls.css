@@ -1,0 +1,39 @@
+.sidebar-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  box-sizing: border-box;
+  padding-inline: 0.75rem;
+}
+
+.sidebar-profile-wrap {
+  position: relative;
+  flex: 0 0 auto;
+  margin-inline-start: 0;
+  margin-inline-end: auto;
+}
+
+.sidebar-footer > .theme-toggle {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+}
+
+.sidebar-profile-wrap .profile-trigger {
+  display: grid;
+  width: 2.75rem;
+  min-width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  place-items: center;
+}
+
+.sidebar-profile-wrap .profile-identity,
+.sidebar-profile-wrap .profile-chevron {
+  display: none;
+}
+
+.sidebar-profile-wrap .profile-menu {
+  inset: auto auto calc(100% + 0.5rem) 0;
+}

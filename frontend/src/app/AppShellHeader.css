@@ -1,0 +1,14 @@
+.source-group {
+  margin-inline-start: auto;
+}
+
+.source-label--link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.source-label--link:focus-visible {
+  border-radius: 0.5rem;
+  outline: 2px solid #0f766e;
+  outline-offset: 3px;
+}

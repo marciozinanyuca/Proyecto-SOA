@@ -8,6 +8,7 @@ import { consultantFields, consultantKpis, consultantMessage, consultantScenario
 import type { ConsultantFilters, ConsultantScenario, ConsultantSnapshot } from './consultorasModel';
 import './ConsultorasPage.css';
 import './ConsultorasControls.css';
+import './ConsultorasSearch.css';
 
 export function ConsultorasPage({ source }: { readonly source: SourceConfig }) {
   const isMock = source.valid && source.mode === 'mock';
@@ -16,13 +17,20 @@ export function ConsultorasPage({ source }: { readonly source: SourceConfig }) {
   const [phase, setPhase] = useState<'idle' | 'loading' | 'settled' | 'cancelled' | 'error'>(isMock ? 'loading' : 'idle');
   const [filters, setFilters] = useState<ConsultantFilters>({ ...emptyFilters });
   const [page, setPage] = useState(1); const [selected, setSelected] = useState<string>();
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false); const [activeSuggestion, setActiveSuggestion] = useState(-1);
   const [updatedAt, setUpdatedAt] = useState<string>();
   const coordinator = useRef(createLatestRequest<ConsultantSnapshot>()); const mounted = useRef(false);
   const detailHeading = useRef<HTMLHeadingElement>(null); const opener = useRef<HTMLButtonElement | null>(null);
   const settled = phase === 'settled' ? snapshot : undefined;
   const rows = usableRows(settled);
   const options = useMemo(() => ({ actividad: filterOptions(rows, 'actividad'), subsector: filterOptions(rows, 'subsector'), tipoSolicitud: filterOptions(rows, 'tipoSolicitud') }), [rows]);
-  const searchSuggestions = useMemo(() => [...new Set(rows?.flatMap(row => row.razonSocial?.trim() ? [row.razonSocial] : []) ?? [])].slice(0, 20), [rows]);
+  const searchSuggestions = useMemo(() => [...new Set(rows?.flatMap(row => row.razonSocial?.trim() ? [row.razonSocial] : []) ?? [])].sort((a, b) => a.localeCompare(b, 'es')), [rows]);
+  const matchingSuggestions = useMemo(() => {
+    const normalize = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es').trim();
+    const query = normalize(filters.search);
+    return searchSuggestions.filter(value => !query || normalize(value).startsWith(query));
+  }, [filters.search, searchSuggestions]);
+  const visibleSuggestions = matchingSuggestions.slice(0, 50);
   const filtered = useMemo(() => filterConsultants(rows, filters), [rows, filters]);
   const table = paginateConsultants(filtered, page);
   const kpis = useMemo(() => consultantKpis(settled, filtered), [settled, filtered]);
@@ -43,6 +51,7 @@ export function ConsultorasPage({ source }: { readonly source: SourceConfig }) {
   }, []);
   useEffect(() => { if (chosen) detailHeading.current?.focus(); }, [chosen?.key]);
   function updateFilters(next: ConsultantFilters) { setFilters(next); setPage(1); setSelected(undefined); }
+  function chooseSuggestion(value: string) { updateFilters({ ...filters, search: value }); setSuggestionsOpen(false); setActiveSuggestion(-1); }
   function changePage(next: number) { setPage(next); setSelected(undefined); }
   function closeDetail() { setSelected(undefined); opener.current?.focus(); }
   function count(value: number | undefined) { return value === undefined ? 'No disponible' : value.toLocaleString('es-PE'); }
@@ -50,10 +59,15 @@ export function ConsultorasPage({ source }: { readonly source: SourceConfig }) {
 
   return <div className="consultants-page">
     <h1 className="consultants-sr">Consultoras Ambientales</h1>
-    <div className="consultants-demo"><strong>{isMock ? 'MODO DEMOSTRACIÓN — DATOS ARTIFICIALES' : 'MODO HTTP — BACKEND CONFIGURADO'}</strong><span>{isMock ? 'Sin conexión al backend' : 'Consulta manual del recurso ConsultorasAmbientales'}</span></div>
+    {isMock && <div className="consultants-demo"><strong>MODO DEMOSTRACIÓN — DATOS ARTIFICIALES</strong><span>Sin conexión al backend</span></div>}
     <section className="surface consultants-filters" aria-label="Filtros locales de consultoras">
       <div className="consultants-filter-grid">
-        <label className="consultants-search"><span>BÚSQUEDA LOCAL · escribe o elige una sugerencia</span><div className="consultants-search-controls"><input type="search" value={filters.search} disabled={rows === undefined} placeholder="Razón social o cualquiera de los ocho campos" onChange={event => updateFilters({ ...filters, search: event.target.value })} /><select className="consultants-filter-select" aria-label="Elegir una sugerencia de búsqueda" disabled={rows === undefined} value={searchSuggestions.includes(filters.search) ? filters.search : ''} onChange={event => updateFilters({ ...filters, search: event.target.value })}><option value="">Elegir sugerencia</option>{searchSuggestions.map(value => <option key={value} value={value}>{value}</option>)}</select></div></label>
+        <label className="consultants-search"><span>BÚSQUEDA LOCAL · escribe o elige una sugerencia</span><div className="consultants-search-controls"><input type="search" role="combobox" aria-autocomplete="list" aria-expanded={suggestionsOpen && visibleSuggestions.length > 0} aria-controls="consultant-name-suggestions" aria-activedescendant={activeSuggestion >= 0 ? `consultant-name-option-${activeSuggestion}` : undefined} value={filters.search} disabled={rows === undefined} placeholder="Razón social o cualquiera de los ocho campos" onFocus={() => setSuggestionsOpen(true)} onBlur={() => { window.setTimeout(() => setSuggestionsOpen(false), 120); }} onChange={event => { updateFilters({ ...filters, search: event.target.value }); setSuggestionsOpen(true); setActiveSuggestion(-1); }} onKeyDown={event => {
+          if (event.key === 'ArrowDown' && visibleSuggestions.length) { event.preventDefault(); setSuggestionsOpen(true); setActiveSuggestion(index => Math.min(index + 1, visibleSuggestions.length - 1)); }
+          else if (event.key === 'ArrowUp' && visibleSuggestions.length) { event.preventDefault(); setActiveSuggestion(index => Math.max(index - 1, 0)); }
+          else if (event.key === 'Enter' && suggestionsOpen && activeSuggestion >= 0) { event.preventDefault(); chooseSuggestion(visibleSuggestions[activeSuggestion]); }
+          else if (event.key === 'Escape') { setSuggestionsOpen(false); setActiveSuggestion(-1); }
+        }} />{suggestionsOpen && visibleSuggestions.length > 0 && <div className="consultants-suggestions" id="consultant-name-suggestions" role="listbox" aria-label="Razones sociales coincidentes">{visibleSuggestions.map((value, index) => <button className={`consultants-suggestion${index === activeSuggestion ? ' consultants-suggestion--active' : ''}`} id={`consultant-name-option-${index}`} key={value} type="button" role="option" aria-selected={index === activeSuggestion} onMouseDown={event => event.preventDefault()} onClick={() => chooseSuggestion(value)}>{value}</button>)}{matchingSuggestions.length > visibleSuggestions.length && <p className="consultants-suggestions-more">Mostrando {visibleSuggestions.length} de {matchingSuggestions.length} coincidencias. Escribe más para acotar la lista.</p>}</div>}</div></label>
         {(['actividad', 'subsector', 'tipoSolicitud'] as const).map((key, index) => <label key={key}><span>{['SECTOR', 'SUBSECTOR', 'TIPO DE SOLICITUD'][index]}</span><select className="consultants-filter-select" disabled={rows === undefined} value={filters[key]} onChange={event => updateFilters({ ...filters, [key]: event.target.value })}><option value="">Todos</option>{options[key].map(value => <option key={value} value={value}>{value}</option>)}</select></label>)}
       </div>
       <div className="consultants-filter-footer"><p>Filtros sobre filas cargadas, sin paginación de servidor ni nuevas consultas.</p><button type="button" disabled={!Object.values(filters).some(Boolean)} onClick={() => updateFilters({ ...emptyFilters })}>Limpiar filtros</button></div>

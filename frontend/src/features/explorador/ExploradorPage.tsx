@@ -3,19 +3,14 @@ import type { FormEvent } from 'react';
 import { createLatestRequest } from '../../api/requests';
 import type { SourceConfig } from '../../api/source';
 import { displayCode } from '../../utils/displayCode';
-import { sectors, years, scenarios, stateMessage } from '../dashboard/dashboardModel';
+import { httpSectorSuggestions, httpYearSuggestions, loadDashboardHttp, sectors, years, scenarios, stateMessage } from '../dashboard/dashboardModel';
 import type { DashboardQuery, DashboardSnapshot } from '../dashboard/dashboardModel';
 import { coordinateState, createExplorerIndex, explorerSpatial, filterIndexedExplorer, initialSelection, loadExplorer, pagePointGroups, paginateExplorer, previousHttpSelection, previousSelection } from './exploradorModel';
 import type { ExplorerPointGroup } from './exploradorModel';
 import type { ExplorerScenario } from './exploradorModel';
 import './ExploradorPage.css';
 import './ExploradorListTable.css';
-
-function matchesActivity(value: string | undefined, query: string): boolean {
-  if (!query) return true;
-  return (value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es')
-    .includes(query.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es').trim());
-}
+import './ExploradorMarkers.css';
 
 export function ExploradorPage({ source }: { readonly source: SourceConfig }) {
   const isMock = source.valid && source.mode === 'mock';
@@ -26,18 +21,20 @@ export function ExploradorPage({ source }: { readonly source: SourceConfig }) {
   const [appliedScenario, setAppliedScenario] = useState<ExplorerScenario>();
   const [phase, setPhase] = useState<'idle' | 'loading' | 'settled' | 'cancelled' | 'error'>(isMock ? 'loading' : restored ? 'settled' : 'idle');
   const [state, setState] = useState(''); const [search, setSearch] = useState('');
-  const [activityFilter, setActivityFilter] = useState(''); const [yearFilter, setYearFilter] = useState('');
   const [selection, setSelection] = useState<string>(); const [zoom, setZoom] = useState(1);
   const [page, setPage] = useState(1);
   const [coordinateFilter, setCoordinateFilter] = useState<string>();
   const requests = useRef(createLatestRequest<DashboardSnapshot>()); const mounted = useRef(false);
   async function load(query: DashboardQuery, requested: ExplorerScenario) {
-    if (!isMock) return; // HTTP es solo lectura de la respuesta del Dashboard.
     setPhase('loading'); setSnapshot(undefined); setSelection(undefined); setState(''); setSearch(''); setZoom(1); setPage(1); setCoordinateFilter(undefined);
-    const response = await requests.current.run(signal => loadExplorer(query, requested, signal));
+    const response = await requests.current.run(signal => isMock
+      ? loadExplorer(query, requested, signal)
+      : loadDashboardHttp(query, source, signal));
     if (!mounted.current || response.state === 'stale') return;
     if (response.state !== 'current') { setPhase(response.state === 'cancelled' ? 'cancelled' : 'error'); return; }
-    setSnapshot(response.value); setAppliedScenario(requested); setPhase('settled');
+    setSnapshot(response.value);
+    if (isMock) setAppliedScenario(requested);
+    setPhase('settled');
   }
   useEffect(() => {
     mounted.current = true;
@@ -50,12 +47,8 @@ export function ExploradorPage({ source }: { readonly source: SourceConfig }) {
   const settled = phase === 'settled' ? snapshot : undefined;
   const index = useMemo(() => createExplorerIndex(settled), [settled]);
   const baseEntries = useMemo(() => filterIndexedExplorer(index, state, search), [index, state, search]);
-  const activityOptions = useMemo(() => [...new Set(index?.entries.flatMap(({ row }) => row.actividad?.trim() ? [row.actividad] : []) ?? [])].sort((a, b) => a.localeCompare(b, 'es')), [index]);
-  const yearOptions = useMemo(() => [...new Set(index?.entries.flatMap(({ row }) => row.anio === undefined || row.anio === null ? [] : [String(row.anio)]) ?? [])].sort((a, b) => Number(a) - Number(b)), [index]);
-  const entries = useMemo(() => baseEntries?.filter(({ row }) =>
-    matchesActivity(row.actividad, activityFilter)
-    && (!yearFilter || String(row.anio ?? '') === yearFilter)
-  ), [baseEntries, activityFilter, yearFilter]);
+  const yearOptions = isMock ? years.map(String) : httpYearSuggestions.map(String);
+  const entries = baseEntries;
   const spatial = useMemo(() => explorerSpatial(index, entries), [index, entries]);
   const listed = coordinateFilter === undefined ? entries : spatial?.groups.get(coordinateFilter)?.entries;
   const paginated = useMemo(() => paginateExplorer(listed, page), [listed, page]);
@@ -64,7 +57,7 @@ export function ExploradorPage({ source }: { readonly source: SourceConfig }) {
   const states = index?.states ?? [];
   const chosen = selection === undefined ? undefined : spatial?.byKey.get(selection); const row = chosen?.row;
   const busy = phase === 'loading';
-  const changed = isMock && settled && (draft.sector !== settled.query.sector || draft.anio !== settled.query.anio || scenario !== appliedScenario);
+  const changed = settled && (draft.sector !== settled.query.sector || draft.anio !== settled.query.anio || (isMock && scenario !== appliedScenario));
   // El encuadre usa toda la selección filtrada, independientemente de la página.
   const { x: minX, y: minY, width, height } = spatial?.bounds ?? { x: 0, y: 0, width: 100, height: 100 };
   const boxWidth = width / zoom, boxHeight = height / zoom;
@@ -80,17 +73,16 @@ export function ExploradorPage({ source }: { readonly source: SourceConfig }) {
 
   return <div className="explorer-page">
     <h1 className="explorer-sr">Explorador Geográfico</h1>
-    <div className="explorer-demo"><strong>{isMock ? 'MODO DEMOSTRACIÓN — DATOS ARTIFICIALES' : 'MODO HTTP — RESPUESTA COMPARTIDA DEL BACKEND'}</strong><span>{isMock ? 'Offline · sin backend ni cartografía externa' : 'Sin consultas adicionales ni cartografía externa'}</span></div>
     <section className="surface explorer-filters" aria-label="Filtros del Explorador">
       <form onSubmit={submit}><div className="explorer-filter-grid">
-        <label>Sector<select className="explorer-filter-select" required={isMock} value={isMock ? draft.sector : activityFilter} disabled={!isMock && all === undefined} onChange={e => { if (isMock) setDraft({ ...draft, sector: e.target.value }); else { setActivityFilter(e.target.value); resetSelection(); } }}><option value="">{isMock ? 'Selecciona un sector' : 'Todos los sectores'}</option>{(isMock ? sectors : activityOptions).map(value => <option key={value} value={value}>{value}</option>)}</select></label>
-        <label>Año<select className="explorer-filter-select" required={isMock} value={isMock ? String(draft.anio) : yearFilter} disabled={!isMock && all === undefined} onChange={e => { if (isMock) setDraft({ ...draft, anio: Number(e.target.value) }); else { setYearFilter(e.target.value); resetSelection(); } }}><option value="">{isMock ? 'Selecciona un año' : 'Todos los años'}</option>{(isMock ? years.map(String) : yearOptions).map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+        <label>Sector<select className="explorer-filter-select" required value={draft.sector} disabled={!isMock && !source.valid} onChange={e => setDraft({ ...draft, sector: e.target.value })}><option value="">Selecciona un sector</option>{(isMock ? sectors : httpSectorSuggestions).map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+        <label>Año<select className="explorer-filter-select" required value={String(draft.anio)} disabled={!isMock && !source.valid} onChange={e => setDraft({ ...draft, anio: Number(e.target.value) })}><option value="">Selecciona un año</option>{yearOptions.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
         <label>Estado<select className="explorer-filter-select" disabled={all === undefined} value={state} onChange={e => { setState(e.target.value); resetSelection(); setZoom(1); }}><option value="">Todos los estados</option>{states.map(value => <option key={value}>{value}</option>)}</select></label>
-        {isMock && <button className="explorer-primary" type="submit">Consultar demostración</button>}
-      </div><p>{isMock ? 'FECHA_INICIO, no fecha de aprobación. Sectores y años limitados a los mocks aprobados.' : 'Selección efectiva del Dashboard. Los filtros de estado y búsqueda son locales. No se vuelve a consultar al proveedor.'}</p></form>
+        <button className="explorer-primary" type="submit" disabled={busy || (!isMock && !source.valid)}>{busy ? isMock ? 'Consultando demostración…' : 'Consultando…' : isMock ? 'Consultar demostración' : 'Consultar selección'}</button>
+      </div><p>{isMock ? 'FECHA_INICIO, no fecha de aprobación. Sectores y años limitados a los mocks aprobados.' : 'La selección inicial usa el Dashboard. Cambiar Sector o Año requiere pulsar Consultar selección; Estado y búsqueda se aplican localmente. El resultado se comparte con el Dashboard.'}</p></form>
       {isMock && <details className="explorer-tools"><summary>Escenario de demostración</summary><label>Respuesta artificial<select value={scenario} onChange={e => setScenario(e.target.value as ExplorerScenario)}><option value="coordinates">Coordenadas artificiales: válidas, ausentes y fuera de rango</option>{scenarios.map(item => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label><p>El escenario de coordenadas añade fixtures separados. La selección heredada del Dashboard no se completa con ubicaciones inventadas.</p></details>}
     </section>
-    <div className={`explorer-feedback explorer-feedback--${settled?.result.state ?? phase}`} role="status" aria-live="polite">{busy ? 'Cargando selección artificial…' : phase === 'cancelled' ? 'Consulta cancelada.' : phase === 'error' ? 'No se pudo completar la demostración.' : settled ? stateMessage(settled.result, isMock ? 'mock' : 'http') : 'Sin consulta previa. Obtén una respuesta manual desde Dashboard para explorar sus proyectos.'}{changed && <p>Filtros pendientes de aplicar. Se muestran {settled?.query.sector}, año de inicio {settled?.query.anio}.</p>}{!isMock && <p>Respuesta en memoria de esta sesión; sin garantía de frescura del proveedor. Hora de recepción del cliente: {settled?.receivedAt ? new Date(settled.receivedAt).toLocaleString('es-PE') : 'Sin respuesta'}.</p>}{busy && <button type="button" onClick={() => requests.current.cancel()}>Cancelar</button>}</div>
+    <div className={`explorer-feedback explorer-feedback--${settled?.result.state ?? phase}`} role="status" aria-live="polite">{busy ? isMock ? 'Cargando selección artificial…' : 'Consultando el Dashboard con el backend…' : phase === 'cancelled' ? 'Consulta cancelada.' : phase === 'error' ? 'No se pudo completar la consulta.' : settled ? stateMessage(settled.result, isMock ? 'mock' : 'http') : 'Sin resultado previo. Selecciona Sector y Año, y pulsa Consultar selección.'}{changed && <p>Selección pendiente de consultar. Los datos actuales corresponden a {settled?.query.sector}, año {settled?.query.anio}.</p>}{!isMock && settled && <p>Respuesta en memoria de esta sesión; sin garantía de frescura del proveedor. Hora de recepción del cliente: {settled.receivedAt ? new Date(settled.receivedAt).toLocaleString('es-PE') : 'Sin respuesta'}.</p>}{busy && <button type="button" onClick={() => requests.current.cancel()}>Cancelar</button>}</div>
 
     <div className="explorer-layout" aria-busy={busy}>
       <section className="surface explorer-spatial" aria-labelledby="spatial-title">
@@ -100,7 +92,7 @@ export function ExploradorPage({ source }: { readonly source: SourceConfig }) {
             <svg className="explorer-plane" viewBox={viewBox} aria-label="Plano ilustrativo de longitud y latitud; marcadores seleccionables">
               <title>{isMock ? 'Coordenadas artificiales, sin cartografía oficial' : 'Coordenadas recibidas, sin cartografía oficial ni CRS certificado'}</title>
               {markers.map(marker => <g key={marker.key} role="button" tabIndex={0} aria-label={marker.entries.length > 1 ? `Ver ${marker.entries.length} registros con estas coordenadas exactas en la lista paginada` : `Seleccionar ${marker.entries[0]!.row.titulo ?? marker.entries[0]!.row.proyecto ?? 'registro'}; ID ${text(marker.entries[0]!.row.id)}`} aria-pressed={selection === undefined ? coordinateFilter === marker.key : index?.positions.get(selection)?.key === marker.key} onClick={() => choosePoint(marker)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choosePoint(marker); } }}>
-                <circle cx={marker.pos.x} cy={marker.pos.y} r={marker.entries.length > 1 || (selection !== undefined && index?.positions.get(selection)?.key === marker.key) ? .38 : .25} className={marker.entries.length > 1 ? 'explorer-marker explorer-marker--shared' : marker.entries[0]!.row.estado === 'Aprobado' ? 'explorer-marker explorer-marker--approved' : 'explorer-marker'} />
+                <circle cx={marker.pos.x} cy={marker.pos.y} r={marker.entries.length > 1 ? .38 : .25} className={marker.entries.length > 1 ? 'explorer-marker explorer-marker--shared' : marker.entries[0]!.row.estado === 'Aprobado' ? 'explorer-marker explorer-marker--approved' : 'explorer-marker'} />
                 {marker.entries.length > 1 && <text x={marker.pos.x} y={marker.pos.y} className="explorer-marker-count" textAnchor="middle" dominantBaseline="central" aria-hidden="true">{marker.entries.length}</text>}
                 <title>{marker.entries.length > 1 ? `${marker.entries.length} filas coincidentes; no empresas o proyectos únicos certificados` : `${text(marker.entries[0]!.row.titulo)} · ${text(marker.entries[0]!.row.estado)}`}</title>
               </g>)}
