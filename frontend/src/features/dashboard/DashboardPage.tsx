@@ -5,7 +5,7 @@ import type { SourceConfig } from '../../api/source';
 import { NavigationIcon } from '../../components/NavigationIcon';
 import { originLabel, usableBcrp } from '../../api/lkg';
 import type { DashboardDemoState } from '../../mocks/fixtures';
-import { dashboardBackupWarnings, dashboardHttpStore, displayValue, distribution, httpSectorSuggestions, initialQuery, knownProjects, loadDashboardDemo, loadDashboardHttp, scenarios, sectors, selectTable, stateMessage, years } from './dashboardModel';
+import { dashboardBackupWarnings, dashboardHttpStore, displayValue, distribution, httpSectorSuggestions, httpYearSuggestions, initialQuery, knownProjects, loadDashboardDemo, loadDashboardHttp, scenarios, sectors, selectTable, stateMessage, years } from './dashboardModel';
 import type { DashboardQuery, DashboardSnapshot } from './dashboardModel';
 import './DashboardPage.css';
 
@@ -68,7 +68,7 @@ export function DashboardPage({ source }: { readonly source: SourceConfig }) {
       <form onSubmit={submit}>
         <div className="dash-filter-grid">
           <label><span className="eyebrow">ACTIVIDAD / SECTOR</span>{isMock ? <select value={draft.sector} onChange={(e) => setDraft({ ...draft, sector: e.target.value })}>{sectors.map((s) => <option key={s}>{s}</option>)}</select> : <><input required list="dashboard-sector-suggestions" value={draft.sector} onChange={e => setDraft({ ...draft, sector: e.target.value })} /><datalist id="dashboard-sector-suggestions">{httpSectorSuggestions.map(value => <option key={value} value={value} />)}</datalist></>}</label>
-          <label><span className="eyebrow">AÑO DE INICIO</span>{isMock ? <select value={draft.anio} onChange={(e) => setDraft({ ...draft, anio: Number(e.target.value) })}>{years.map((y) => <option key={y}>{y}</option>)}</select> : <input type="number" required step="1" value={Number.isFinite(draft.anio) ? draft.anio : ''} onChange={e => setDraft({ ...draft, anio: e.target.valueAsNumber })} />}</label>
+          <label><span className="eyebrow">AÑO DE INICIO</span>{isMock ? <select value={draft.anio} onChange={(e) => setDraft({ ...draft, anio: Number(e.target.value) })}>{years.map((y) => <option key={y}>{y}</option>)}</select> : <><input type="number" required step="1" list="dashboard-year-suggestions" value={Number.isFinite(draft.anio) ? draft.anio : ''} onChange={e => setDraft({ ...draft, anio: e.target.valueAsNumber })} /><datalist id="dashboard-year-suggestions">{httpYearSuggestions.map(year => <option key={year} value={year} />)}</datalist></>}</label>
           <div className="dash-resource"><span className="eyebrow">RECURSO DE REFERENCIA</span><span>Cartera de proyectos SENACE</span></div>
           <div className="dash-load-controls"><button className="dash-primary" type="submit" disabled={!isMock && busy}>{busy ? isMock ? 'Aplicar nueva selección' : 'Consultando…' : isMock ? 'Consultar demostración' : 'Consultar Dashboard por HTTP'}</button>{busy && <button className="dash-secondary" type="button" onClick={() => coordinator.current.cancel()}>Cancelar</button>}</div>
         </div>

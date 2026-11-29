@@ -11,6 +11,17 @@ import './MonitorPage.css';
 
 const services = [{ key: 'senace', name: 'SENACE', title: 'Servicio de Información Ambiental', description: 'Circuito de la integración SENACE' }, { key: 'bcrp', name: 'BCRP', title: 'Servicio de Indicadores Económicos', description: 'Circuito de la integración BCRP' }] as const;
 
+function readableMonitorValue(value: string | undefined): string {
+  if (!value) return 'No disponible';
+  const labels: Record<string, string> = {
+    CLOSED: 'Cerrado', OPEN: 'Abierto', HALF_OPEN: 'En evaluación', DISABLED: 'Desactivado',
+    LLAMADAS_LOGICAS: 'Llamadas lógicas', NO_VERIFICADA: 'No verificada', NO_IMPLEMENTADO: 'No implementado',
+    NO_DISPONIBLE: 'No disponible', RESPALDO_LOCAL: 'Respaldo local', SIN_RESPALDO: 'Sin respaldo',
+    API_DIRECTA_SENACE: 'API directa SENACE', API_DIRECTA_BCRP: 'API directa BCRP',
+  };
+  return labels[value] ?? value.replaceAll('_', ' ').toLocaleLowerCase('es').replace(/^\p{L}/u, letter => letter.toLocaleUpperCase('es'));
+}
+
 export function MonitorPage({ source }: { readonly source: SourceConfig }) {
   const isMock = source.valid && source.mode === 'mock';
   const [dashboardDetails, setDashboardDetails] = useState(() => dashboardDetailsForMonitor((isMock ? dashboardDemoStore : dashboardHttpStore).peek()));
@@ -61,37 +72,37 @@ export function MonitorPage({ source }: { readonly source: SourceConfig }) {
           const metrics = metricsFor(settled, service.key); const state = circuitLabel(metrics?.estado);
           return <article className="surface monitor-service" key={service.key} aria-labelledby={`monitor-${service.key}-title`}>
             <header className="monitor-service-header"><span className="monitor-service-icon"><NavigationIcon kind={service.key === 'senace' ? 'consultoras' : 'monitor'} /></span><div><h2 id={`monitor-${service.key}-title`}>{service.title} ({service.name})</h2><p>{service.description}</p></div><span className="monitor-source-badge">{isMock ? 'MOCK' : 'HTTP'}</span></header>
-            <div className={`monitor-circuit monitor-circuit--${state.tone}`}><span>ESTADO DEL CIRCUIT BREAKER</span><strong>{busy ? 'Cargando…' : metrics?.estado ?? 'No disponible'}</strong><p>{state.label}</p></div>
+            <div className={`monitor-circuit monitor-circuit--${state.tone}`}><span>Estado del circuit breaker</span><strong>{busy ? 'Cargando…' : readableMonitorValue(metrics?.estado)}</strong><p>{state.label}</p></div>
             <p className="monitor-circuit-help">{state.explanation}</p>
             <dl className="monitor-metrics"><div><dt>Llamadas fallidas</dt><dd>{countDisplay(metrics?.llamadasFallidas)}</dd></div><div><dt>Llamadas exitosas</dt><dd>{countDisplay(metrics?.llamadasExitosas)}</dd></div><div><dt>Tasa de fallos</dt><dd>{rateDisplay(metrics?.tasaFallosPorcentaje)}</dd></div></dl>
             <div className="monitor-rate-note">Una tasa −1 se muestra como No calculada. No se transforma en 0 % ni se reconstruye a partir de otros contadores.</div>
-            <section className="monitor-service-scope" aria-label={`Alcance de ${service.name}`}><dl><div><dt>Servicio informado</dt><dd>{metrics?.servicio ?? 'No disponible'}</dd></div><div><dt>Alcance de las métricas</dt><dd>{metrics?.alcanceMetricas ?? 'No disponible'}</dd></div><div><dt>Disponibilidad externa</dt><dd>{metrics?.disponibilidadExterna ?? 'No disponible'}</dd></div><div><dt>Respaldo local</dt><dd>{metrics?.respaldoLocal ?? 'No disponible'}</dd></div></dl></section>
+            <section className="monitor-service-scope" aria-label={`Alcance de ${service.name}`}><dl><div><dt>Servicio informado</dt><dd>{readableMonitorValue(metrics?.servicio)}</dd></div><div><dt>Alcance de las métricas</dt><dd>{readableMonitorValue(metrics?.alcanceMetricas)}</dd></div><div><dt>Disponibilidad externa</dt><dd>{readableMonitorValue(metrics?.disponibilidadExterna)}</dd></div><div><dt>Respaldo local</dt><dd>{readableMonitorValue(metrics?.respaldoLocal)}</dd></div></dl></section>
             <div className="monitor-backup-note">{lkgStateLabel(metrics?.respaldoLocal)}. El respaldo JSON y la disponibilidad externa son conceptos distintos; no se infieren del circuito.</div>
           </article>;
         })}
       </section>
 
       <section className="surface monitor-snapshot" aria-labelledby="monitor-snapshot-title"><header className="monitor-panel-heading"><div><span className="eyebrow">CONSULTA ACTUAL · SIN HISTORIAL PERSISTENTE</span><h2 id="monitor-snapshot-title">Snapshot de circuitos y alcance</h2><p>Resumen de la última respuesta completada de esta vista. No es un historial de solicitudes o consola de logs.</p></div><span className="monitor-http">{isMock ? 'HTTP simulado' : 'HTTP backend'}: {settled?.http.status ?? 'No disponible'}</span></header>
-        <div className="monitor-table-scroll" role="region" tabIndex={0} aria-label="Snapshot actual con desplazamiento horizontal local"><table className="monitor-table"><caption className="monitor-sr">{isMock ? 'Métricas artificiales de circuitos' : 'Métricas internas obtenidas del backend'}; no confirman disponibilidad del proveedor</caption><thead><tr>{['Servicio', 'Circuito', 'Fallidas', 'Exitosas', 'Tasa de fallos', 'Alcance', 'Disponibilidad externa', 'Respaldo local'].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead><tbody>{services.map(service => { const metrics = metricsFor(settled, service.key); return <tr key={service.key}><th scope="row">{service.name}</th><td>{metrics?.estado ?? 'No disponible'}</td><td>{countDisplay(metrics?.llamadasFallidas)}</td><td>{countDisplay(metrics?.llamadasExitosas)}</td><td>{rateDisplay(metrics?.tasaFallosPorcentaje)}</td><td>{metrics?.alcanceMetricas ?? 'No disponible'}</td><td>{metrics?.disponibilidadExterna ?? 'No disponible'}</td><td>{metrics?.respaldoLocal ?? 'No disponible'}</td></tr>; })}</tbody></table></div>
-        <dl className="monitor-query-meta"><div><dt>Modo configurado</dt><dd>{isMock ? 'MOCK · datos artificiales' : 'HTTP · backend configurado'}</dd></div><div><dt>Fuente contractual</dt><dd>GET /api/estado-servicios</dd></div><div><dt>Estado del adaptador</dt><dd>{settled?.result.state ?? (busy ? 'loading' : phase)}</dd></div><div><dt>Motivo seguro</dt><dd>{settled?.http.issue ?? settled?.result.reason ?? 'Sin motivo adicional disponible'}</dd></div></dl>
+        <div className="monitor-table-scroll" role="region" tabIndex={0} aria-label="Snapshot actual con desplazamiento horizontal local"><table className="monitor-table"><caption className="monitor-sr">{isMock ? 'Métricas artificiales de circuitos' : 'Métricas internas obtenidas del backend'}; no confirman disponibilidad del proveedor</caption><thead><tr>{['Servicio', 'Circuito', 'Llamadas fallidas', 'Llamadas exitosas', 'Tasa de fallos', 'Alcance', 'Disponibilidad externa', 'Respaldo local'].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead><tbody>{services.map(service => { const metrics = metricsFor(settled, service.key); return <tr key={service.key}><th scope="row">{service.name}</th><td>{readableMonitorValue(metrics?.estado)}</td><td>{countDisplay(metrics?.llamadasFallidas)}</td><td>{countDisplay(metrics?.llamadasExitosas)}</td><td>{rateDisplay(metrics?.tasaFallosPorcentaje)}</td><td>{readableMonitorValue(metrics?.alcanceMetricas)}</td><td>{readableMonitorValue(metrics?.disponibilidadExterna)}</td><td>{readableMonitorValue(metrics?.respaldoLocal)}</td></tr>; })}</tbody></table></div>
+        <dl className="monitor-query-meta"><div><dt>Modo configurado</dt><dd>{isMock ? 'Demostración · datos artificiales' : 'HTTP · backend configurado'}</dd></div><div><dt>Fuente contractual</dt><dd>GET /api/estado-servicios</dd></div><div><dt>Estado del adaptador</dt><dd>{settled?.result.state ?? (busy ? 'Consultando' : phase === 'idle' ? 'Sin consulta' : phase === 'cancelled' ? 'Cancelada' : phase === 'error' ? 'Error' : 'Completada')}</dd></div><div><dt>Motivo seguro</dt><dd>{readableMonitorValue(settled?.http.issue ?? settled?.result.reason) === 'No disponible' ? 'Sin motivo adicional disponible' : readableMonitorValue(settled?.http.issue ?? settled?.result.reason)}</dd></div></dl>
       </section>
       <section className="surface monitor-lkg" aria-labelledby="monitor-lkg-title">
         <h2 id="monitor-lkg-title">Respaldo JSON · Last Known Good</h2>
         <p><strong>{lkgStateLabel(lkg?.estado ?? (settled?.result.data?.senace?.respaldoLocal === 'NO_IMPLEMENTADO' && settled.result.data.bcrp?.respaldoLocal === 'NO_IMPLEMENTADO' ? 'NO_IMPLEMENTADO' : undefined))}</strong></p>
         <p>{lkgExplanation(settled)}</p>
         {isMock && <p><strong>Observaciones artificiales de demostración, no archivos inspeccionados.</strong></p>}
-        {lkg && <p>Alcance: {lkg.alcance ?? 'No informado'}. Límite de observaciones informado: {lkg.limiteObservaciones ?? 'No informado'}.</p>}
+        {lkg && <p>Alcance: {readableMonitorValue(lkg.alcance)}. Límite de observaciones informado: {lkg.limiteObservaciones ?? 'No informado'}.</p>}
         {lkg?.observaciones?.length === 0 && <p>No hay observaciones en esta respuesta. No significa que no existan archivos persistentes.</p>}
         {lkg?.observaciones && lkg.observaciones.length > 0 && <div className="monitor-table-scroll" role="region" tabIndex={0} aria-label="Observaciones LKG con desplazamiento horizontal local">
           <table className="monitor-table"><caption>Observaciones locales conocidas; integridad y existencia corresponden a la observación, no a una certificación actual</caption>
             <thead><tr>{['Fuente / recurso', 'Existencia observada', 'Integridad observada', 'Fechas de observación', 'Última captura válida conocida', 'Antigüedad informada', 'Lectura / escritura'].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
             <tbody>{lkg.observaciones.map((row, index) => <tr key={index}>
               <th scope="row">{row.fuente ?? 'No informada'} · {snapshotResourceLabel(row.recurso)}{row.periodo && /^\d{4}$/.test(row.periodo) ? ` · ${row.periodo}` : ''}</th>
-              <td>{row.existencia ?? 'NO_VERIFICADA'}</td><td>{row.integridad ?? 'NO_VERIFICADA'}</td>
+              <td>{readableMonitorValue(row.existencia ?? 'NO_VERIFICADA')}</td><td>{readableMonitorValue(row.integridad ?? 'NO_VERIFICADA')}</td>
               <td>Observada: {captureLabel(row.observadoEn)}<br />Validada: {captureLabel(row.verificadoEn)}</td>
               <td>{captureLabel(row.ultimaCapturaValida)}</td>
               <td>{ageLabel(row.edadSegundos)}<br />{row.vencido === true ? 'Vencido · no utilizable automáticamente' : row.vencido === false ? 'Dentro del límite máximo informado' : 'Vencimiento no informado'}<br />{row.antiguo === true ? 'Supera el umbral de antigüedad' : row.antiguo === false ? 'Dentro del umbral informado' : 'Antigüedad no informada'}</td>
-              <td>{row.lectura ?? 'No informada'} / {row.escritura ?? 'No informada'}</td>
+              <td>{readableMonitorValue(row.lectura)} / {readableMonitorValue(row.escritura)}</td>
             </tr>)}</tbody>
           </table>
         </div>}

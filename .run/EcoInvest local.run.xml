@@ -5,9 +5,9 @@
     <option name="MAIN_CLASS_NAME" value="com.ecoinvest.soa.SoaApplication" />
     <module name="soa" />
     <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/backend" />
-    <option name="PROGRAM_PARAMETERS" value="--spring.profiles.active=local-auth --spring.profiles.include= --spring.config.location=classpath:/application.yml --spring.config.additional-location= --spring.config.import= --spring.autoconfigure.exclude= --server.address=127.0.0.1 --server.port=8081 --spring.jpa.hibernate.ddl-auto=validate --spring.jpa.open-in-view=false --ecoinvest.snapshots.enabled=false" />
+    <option name="PROGRAM_PARAMETERS" value="--spring.profiles.active=local-auth --spring.profiles.include= --spring.config.location=classpath:/application.yml --spring.config.additional-location= --spring.config.import= --spring.autoconfigure.exclude= --server.address=127.0.0.1 --server.port=8081 --spring.jpa.hibernate.ddl-auto=validate --spring.jpa.open-in-view=false" />
     <envs>
-      <env name="ECOINVEST_AUTH_DB_PATH" value="$PROJECT_DIR$/backend/ecoinvest_fallback.db" />
+      <env name="ECOINVEST_AUTH_DB_PATH" value="$USER_HOME$/.ecoinvest/local/usuarios.db" />
     </envs>
     <method v="2">
       <option name="Make" enabled="true" />

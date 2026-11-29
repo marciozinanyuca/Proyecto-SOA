@@ -1,0 +1,23 @@
+:root[data-theme='dark'] .dashboard-page button:not(.dash-primary),
+:root[data-theme='dark'] .explorer-page button:not(.explorer-primary),
+:root[data-theme='dark'] .consultants-page button:not(.consultants-primary),
+:root[data-theme='dark'] .monitor-page button:not(.monitor-primary) { background: #17263b; color: var(--color-text); border-color: var(--color-border); }
+:root[data-theme='dark'] .dashboard-page button:hover:not(:disabled),
+:root[data-theme='dark'] .explorer-page button:hover:not(:disabled),
+:root[data-theme='dark'] .consultants-page button:hover:not(:disabled),
+:root[data-theme='dark'] .monitor-page button:hover:not(:disabled) { background: #1b2d46; }
+:root[data-theme='dark'] .consultants-page label,
+:root[data-theme='dark'] .explorer-page label,
+:root[data-theme='dark'] .dash-search,
+:root[data-theme='dark'] .monitor-page dt,
+:root[data-theme='dark'] .consultants-page dt,
+:root[data-theme='dark'] .explorer-page dt { color: var(--color-text-muted); }
+:root[data-theme='dark'] .consultants-badge,
+:root[data-theme='dark'] .explorer-offline { background: #123641; color: #a5f3fc; border-color: #1c6472; }
+:root[data-theme='dark'] .explorer-map-message,
+:root[data-theme='dark'] .explorer-list-state,
+:root[data-theme='dark'] .monitor-page .monitor-backup-note,
+:root[data-theme='dark'] .monitor-page .monitor-circuit-help,
+:root[data-theme='dark'] .monitor-page .monitor-limitations p { color: var(--color-text-secondary); }
+:root[data-theme='dark'] .monitor-page tr:nth-child(even) { background: #142238; }
+@media (max-width: 850px) { .theme-toggle { margin-left: auto; } }

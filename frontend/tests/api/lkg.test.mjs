@@ -32,7 +32,7 @@ test('Dashboard conserva avisos por fuente y antiguedad aunque los detalles este
   assert.ok(both[0].startsWith('SENACE: respaldo local'));
   assert.ok(both[1].startsWith('BCRP: respaldo local'));
   const old = dashboardBackupWarnings(adaptDashboard(dashboard('lkgOld')).data);
-  assert.ok(old.every(value => value.includes('respaldo antiguo') && value.includes('UTC')));
+  assert.ok(old.every(value => value.includes('respaldo antiguo') && value.includes('PET (UTC−5)')));
   assert.ok(dashboardBackupWarnings(adaptDashboard(dashboard('lkgWriteFailure')).data)
     .some(value => value.includes('no se pudo actualizar')));
   assert.deepEqual(dashboardBackupWarnings(undefined), []);
@@ -216,6 +216,15 @@ test('monitor anterior y monitor sin informacion no certifican archivos inexiste
   assert.equal(adaptMonitor(partial).state, 'degraded');
 });
 
+test('captura se presenta en hora peruana, incluyendo cambio al dia anterior', () => {
+  const label = captureLabel('2026-11-13T01:54:45Z');
+  assert.match(label, /12\/11\/2026/);
+  assert.match(label, /8:54:45/);
+  assert.match(label, /PET \(UTC−5\)$/);
+  assert.equal(captureLabel('2026-11-13T01:54:45+00:00'), label);
+  assert.equal(captureLabel(undefined), 'No informada');
+});
+
 test('presentacion segura no publica URLs autenticadas o motivos externos arbitrarios', () => {
   const secret = 'https://example.invalid/?auth_key=ARTIFICIAL_NO_PUBLICAR';
   assert.equal(safeLkgReason(secret), 'MOTIVO_NO_INFORMADO');
@@ -223,7 +232,7 @@ test('presentacion segura no publica URLs autenticadas o motivos externos arbitr
   assert.equal(lkgMetadata({ intentoApi: { estado: 'ERROR_EXTERNO', motivo: secret } }), false);
   assert.equal(originLabel(secret), 'Fuente no disponible o procedencia no informada');
   assert.equal(captureLabel(secret), 'No informada');
-  assert.match(captureLabel('2026-11-10T12:00:00Z'), /UTC/);
+  assert.match(captureLabel('2026-11-10T12:00:00Z'), /PET \(UTC−5\)$/);
   assert.match(ageLabel(3600), /1 h/);
   assert.equal(ageLabel(undefined), 'No informada');
 });

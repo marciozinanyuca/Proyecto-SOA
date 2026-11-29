@@ -1,14 +1,25 @@
 # Perfil local real con autenticacion: distinto de integracion-local, usado en pruebas sin JPA.
-# La ruta es obligatoria y absoluta en el lanzador; no seleccionar otra SQLite por el cwd del IDE.
+# La base local vive fuera de Git y no depende del cwd del IDE o de la rama.
 server:
   address: 127.0.0.1
   port: 8081
 
 spring:
   datasource:
-    url: jdbc:sqlite:${ECOINVEST_AUTH_DB_PATH}
+    url: jdbc:sqlite:${ECOINVEST_AUTH_DB_PATH:${user.home}/.ecoinvest/local/usuarios.db}
     driver-class-name: org.sqlite.JDBC
   jpa:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+
+# Comportamiento local normal: guardar respuestas validas y recuperar respaldos utilizables.
+# La ruta no depende del directorio de ejecucion de IntelliJ ni de Git.
+ecoinvest:
+  snapshots:
+    enabled: true
+    directory: ${ECOINVEST_SNAPSHOT_DIR:${user.home}/.ecoinvest/local/snapshots}
+    senace-stale-after: PT24H
+    senace-max-age: P90D
+    bcrp-stale-after: P7D
+    bcrp-max-age: P365D

@@ -27,6 +27,16 @@ class LkgConfigurationTest {
                 "ecoinvest.snapshots.bcrp-stale-after=P7D", "ecoinvest.snapshots.bcrp-max-age=P365D"};
     }
 
+    @Test void configuredDirectoryOverridesLegacyFallbackWithoutProviderCalls() {
+        Path selected = directory.resolve("configured");
+        context().withPropertyValues("ecoinvest.snapshots.enabled=true",
+                "ecoinvest.snapshots.directory=" + selected).withPropertyValues(ages()).run(ctx -> {
+            assertNull(ctx.getStartupFailure());
+            assertEquals(selected.toAbsolutePath().normalize(), ctx.getBean(SnapshotProperties.class).directory());
+            verifyNoInteractions(ctx.getBean(SenaceClient.class), ctx.getBean(BcrpClient.class));
+        });
+    }
+
     @Test void missingFlagAndFalseKeepAllLkgBeansAbsent() {
         for (String enabled : new String[] {"", "ecoinvest.snapshots.enabled=false"}) {
             var runner = enabled.isEmpty() ? context() : context().withPropertyValues(enabled);

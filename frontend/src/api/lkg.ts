@@ -75,7 +75,7 @@ export function monitorLkg(value: unknown): value is EstadoModuloLkg {
 }
 
 export function captureLabel(value: string | undefined): string {
-  return utcDate(value) ? `${new Date(value).toLocaleString('es-PE', { timeZone: 'UTC' })} UTC` : 'No informada';
+  return utcDate(value) ? `${new Date(value).toLocaleString('es-PE', { timeZone: 'America/Lima' })} PET (UTC−5)` : 'No informada';
 }
 export function ageLabel(value: number | undefined): string {
   if (!count(value)) return 'No informada';

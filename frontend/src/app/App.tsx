@@ -73,7 +73,10 @@ export function App() {
 
   useEffect(() => {
     document.title = `EcoInvest · ${page?.label ?? 'Vista no encontrada'}`;
-    if (hasNavigated.current) contentRef.current?.focus();
+    if (hasNavigated.current) {
+      window.scrollTo({ top: 0, left: 0 });
+      contentRef.current?.focus({ preventScroll: true });
+    }
   }, [page]);
 
   async function cerrarSesion() {

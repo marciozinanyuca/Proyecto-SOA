@@ -46,11 +46,12 @@ function normalize(value: string): string { return value.normalize('NFD').replac
 export function filterConsultants(rows: readonly ConsultoraSenacePublica[] | undefined, filters: ConsultantFilters) {
   if (rows === undefined) return undefined;
   const term = normalize(filters.search);
+  const matchesFilter = (value: string | undefined, query: string) => !query || normalize(value ?? '').includes(normalize(query));
   // El índice identifica una fila de esta respuesta; no es un ID empresarial.
   return rows.map((row, index) => ({ row, key: String(index) })).filter(({ row }) =>
-    (!filters.actividad || row.actividad === filters.actividad)
-    && (!filters.subsector || row.subsector === filters.subsector)
-    && (!filters.tipoSolicitud || row.tipoSolicitud === filters.tipoSolicitud)
+    matchesFilter(row.actividad, filters.actividad)
+    && matchesFilter(row.subsector, filters.subsector)
+    && matchesFilter(row.tipoSolicitud, filters.tipoSolicitud)
     && (!term || consultantFields.some(([key]) => typeof row[key] === 'string' && normalize(row[key]!).includes(term))));
 }
 export function filterOptions(rows: readonly ConsultoraSenacePublica[] | undefined, key: 'actividad' | 'subsector' | 'tipoSolicitud'): string[] {

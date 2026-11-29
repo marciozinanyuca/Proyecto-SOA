@@ -29,3 +29,22 @@
   --space-8: 2rem;
   --sidebar-width: 17rem;
 }
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-canvas: #0b1220;
+  --color-surface: #111c2e;
+  --color-text: #e5edf7;
+  --color-text-secondary: #c1cee0;
+  --color-text-muted: #94a3b8;
+  --color-border: #33445c;
+  --color-primary: #34d399;
+  --color-primary-strong: #6ee7b7;
+  --color-primary-accent: #10b981;
+  --color-primary-soft: #12372f;
+  --color-primary-border: #236b58;
+  --color-secondary: #22d3ee;
+  --color-secondary-accent: #06b6d4;
+  --color-secondary-soft: #123641;
+  --shadow-panel: 0 1px 3px rgb(0 0 0 / 25%);
+}

@@ -18,13 +18,18 @@ logging:
 spring:
   application:
     name: ecoinvest-soa
+  profiles:
+    # Current File ejecuta el perfil local si no se indica otro (p. ej. render).
+    default: local-auth
   datasource:
-    url: jdbc:sqlite:ecoinvest_fallback.db
+    # Ruta local estable, independiente de la rama y del directorio de ejecucion.
+    # Render tiene su propio perfil y ruta; no utiliza esta copia local.
+    url: jdbc:sqlite:${ECOINVEST_AUTH_DB_PATH:${user.home}/.ecoinvest/local/usuarios.db}
     driver-class-name: org.sqlite.JDBC
   jpa:
     database-platform: org.hibernate.community.dialect.SQLiteDialect
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
 
 resilience4j:
   circuitbreaker:

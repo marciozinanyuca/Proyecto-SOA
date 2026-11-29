@@ -21,6 +21,7 @@ export function ConsultorasPage({ source }: { readonly source: SourceConfig }) {
   const settled = phase === 'settled' ? snapshot : undefined;
   const rows = usableRows(settled);
   const options = useMemo(() => ({ actividad: filterOptions(rows, 'actividad'), subsector: filterOptions(rows, 'subsector'), tipoSolicitud: filterOptions(rows, 'tipoSolicitud') }), [rows]);
+  const searchSuggestions = useMemo(() => [...new Set(rows?.flatMap(row => row.razonSocial?.trim() ? [row.razonSocial] : []) ?? [])].slice(0, 20), [rows]);
   const filtered = useMemo(() => filterConsultants(rows, filters), [rows, filters]);
   const table = paginateConsultants(filtered, page);
   const kpis = useMemo(() => consultantKpis(settled, filtered), [settled, filtered]);
@@ -51,8 +52,8 @@ export function ConsultorasPage({ source }: { readonly source: SourceConfig }) {
     <div className="consultants-demo"><strong>{isMock ? 'MODO DEMOSTRACIÓN — DATOS ARTIFICIALES' : 'MODO HTTP — BACKEND CONFIGURADO'}</strong><span>{isMock ? 'Sin conexión al backend' : 'Consulta manual del recurso ConsultorasAmbientales'}</span></div>
     <section className="surface consultants-filters" aria-label="Filtros locales de consultoras">
       <div className="consultants-filter-grid">
-        <label className="consultants-search"><span>BÚSQUEDA LOCAL</span><input type="search" value={filters.search} disabled={rows === undefined} placeholder="Razón social o cualquiera de los ocho campos" onChange={event => updateFilters({ ...filters, search: event.target.value })} /></label>
-        {(['actividad', 'subsector', 'tipoSolicitud'] as const).map((key, index) => <label key={key}><span>{['ACTIVIDAD', 'SUBSECTOR', 'TIPO DE SOLICITUD'][index]}</span><select disabled={rows === undefined} value={filters[key]} onChange={event => updateFilters({ ...filters, [key]: event.target.value })}><option value="">Todos</option>{options[key].map(value => <option key={value}>{value}</option>)}</select></label>)}
+        <label className="consultants-search"><span>BÚSQUEDA LOCAL · escribe o elige una sugerencia</span><input type="search" list="consultant-search-suggestions" value={filters.search} disabled={rows === undefined} placeholder="Razón social o cualquiera de los ocho campos" onChange={event => updateFilters({ ...filters, search: event.target.value })} /><datalist id="consultant-search-suggestions">{searchSuggestions.map(value => <option key={value} value={value} />)}</datalist></label>
+        {(['actividad', 'subsector', 'tipoSolicitud'] as const).map((key, index) => <label key={key}><span>{['ACTIVIDAD', 'SUBSECTOR', 'TIPO DE SOLICITUD'][index]} · escribe o elige</span><input list={`consultant-${key}-options`} disabled={rows === undefined} value={filters[key]} placeholder="Todos" onChange={event => updateFilters({ ...filters, [key]: event.target.value })} /><datalist id={`consultant-${key}-options`}>{options[key].map(value => <option key={value} value={value} />)}</datalist></label>)}
       </div>
       <div className="consultants-filter-footer"><p>Filtros sobre filas cargadas, sin paginación de servidor ni nuevas consultas.</p><button type="button" disabled={!Object.values(filters).some(Boolean)} onClick={() => updateFilters({ ...emptyFilters })}>Limpiar filtros</button></div>
       {!isMock && <div className="consultants-scenario"><button type="button" className="consultants-primary" disabled={busy} onClick={() => { void load(scenario); }}>{busy ? 'Consultando…' : 'Consultar Consultoras por HTTP'}</button>{busy && <button type="button" onClick={() => coordinator.current.cancel()}>Cancelar</button>}<p>Última consulta completada · hora local del cliente: {updatedAt ?? 'Sin consulta completada'}</p></div>}

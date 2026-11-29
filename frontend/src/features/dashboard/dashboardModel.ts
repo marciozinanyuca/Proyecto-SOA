@@ -39,6 +39,8 @@ export function dashboardBackupWarnings(data: DashboardResponse | undefined): st
 export const initialQuery: Readonly<DashboardQuery> = { sector: 'Hidrocarburos', anio: 2017 };
 export const sectors = ['Hidrocarburos', 'Minería', 'TODOS'] as const;
 export const years = [2017, 2018] as const;
+/** Opciones recientes para orientar la consulta HTTP; el año sigue siendo editable. */
+export const httpYearSuggestions = Array.from({ length: 10 }, (_, index) => 2017 + index);
 /** Sugerencias de claves BCRP existentes; no catálogo oficial de actividades SENACE. */
 export const httpSectorSuggestions = ['TODOS', 'Agricultura', 'Pesca', 'Minería', 'Hidrocarburos', 'Electricidad', 'Transportes', 'Energia'] as const;
 export const scenarios: readonly { value: DashboardDemoState; label: string }[] = [

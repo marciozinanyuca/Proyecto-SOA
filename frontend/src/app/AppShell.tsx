@@ -1,5 +1,5 @@
 
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import ecoInvestLogo from '../assets/ecoinvest-logo.png';
 import senaceLogo from '../assets/senace-logo.webp';
 import bcrpLogo from '../assets/bcrp-logo.png';
@@ -9,6 +9,11 @@ import type { NavigationItem } from './navigation';
 import { sourcePresentation } from '../api/source';
 import type { SourceConfig } from '../api/source';
 import type { UsuarioSesion } from '../api/auth';
+
+function savedTheme(): 'light' | 'dark' {
+  try { return window.localStorage.getItem('ecoinvest-theme') === 'dark' ? 'dark' : 'light'; }
+  catch { return 'light'; }
+}
 
 interface AppShellProps {
   readonly source: SourceConfig;
@@ -32,16 +37,43 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const presentation = sourcePresentation(source);
-const menuVisible = navigation.filter(
-  (item) =>
-    item.id !== 'usuarios' ||
-    !usuario ||
-    usuario.roles.includes('ROLE_ADMINISTRADOR')
-);
+  const [theme, setTheme] = useState<'light' | 'dark'>(savedTheme);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileTriggerRef = useRef<HTMLButtonElement>(null);
+  const profileWrapRef = useRef<HTMLDivElement>(null);
+  const menuVisible = navigation
+    .filter((item) => item.id !== 'usuarios' || Boolean(usuario?.roles.includes('ROLE_ADMINISTRADOR')))
+    .filter((item) => item.id !== 'monitor' || Boolean(usuario));
 
   const rol = usuario?.roles.includes('ROLE_ADMINISTRADOR')
     ? 'Administrador'
     : 'Analista';
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try { window.localStorage.setItem('ecoinvest-theme', theme); } catch { /* La preferencia sigue activa durante esta sesión. */ }
+  }, [theme]);
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setProfileMenuOpen(false);
+        profileTriggerRef.current?.focus();
+      }
+    }
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [profileMenuOpen]);
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    function closeOutside(event: PointerEvent) {
+      if (!profileWrapRef.current?.contains(event.target as Node)) setProfileMenuOpen(false);
+    }
+    window.addEventListener('pointerdown', closeOutside);
+    return () => window.removeEventListener('pointerdown', closeOutside);
+  }, [profileMenuOpen]);
 
   return (
     <div className="app-shell">
@@ -103,11 +135,6 @@ const menuVisible = navigation.filter(
             </ul>
           </nav>
 
-          <div className="sidebar-note">
-            <span className="eyebrow">{presentation.heading}</span>
-            <p>{presentation.description}</p>
-            <span className="muted">{presentation.note}</span>
-          </div>
         </div>
       </aside>
 
@@ -143,47 +170,31 @@ const menuVisible = navigation.filter(
             </div>
           </div>
 
-          <div className="theme-label">
+          <button className="theme-toggle" type="button" aria-pressed={theme === 'dark'} aria-label={`Cambiar a modo ${theme === 'dark' ? 'claro' : 'oscuro'}`} onClick={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}>
             <NavigationIcon kind="sun" />
-            <span>Modo<br /><strong>Claro</strong></span>
-          </div>
+            <span>Modo<br /><strong>{theme === 'dark' ? 'Oscuro' : 'Claro'}</strong></span>
+          </button>
 
           {usuario ? (
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              flexWrap: 'wrap',
-              marginLeft: 'auto',
-            }}>
-              <div style={{ textAlign: 'right' }}>
-                <strong style={{ display: 'block' }}>
-                  {usuario.username}
-                </strong>
-                <span style={{ fontSize: 12, color: '#64748b' }}>
-                  {rol}
-                </span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => void onLogout()}
-                disabled={cerrandoSesion}
-                style={{
-                  backgroundColor: '#b42318',
-                  color: '#ffffff',
-                  border: 'none',
-                  padding: '9px 14px',
-                  borderRadius: 7,
-                  cursor: cerrandoSesion ? 'wait' : 'pointer',
-                  fontWeight: 600,
-                }}
-              >
-                {cerrandoSesion ? 'Saliendo...' : 'Cerrar sesión'}
+            <div ref={profileWrapRef} className="profile-menu-wrap" onBlur={event => { const next = event.relatedTarget; if (!(next instanceof Node) || !event.currentTarget.contains(next)) setProfileMenuOpen(false); }}>
+              <button ref={profileTriggerRef} className="profile-trigger" type="button" aria-haspopup="true" aria-expanded={profileMenuOpen} aria-label={`Perfil de ${usuario.username}, ${rol}`} onClick={() => setProfileMenuOpen((open) => !open)}>
+                <span className="profile-avatar" aria-hidden="true">{usuario.username.slice(0, 1).toLocaleUpperCase('es')}</span>
+                <span className="profile-identity"><strong>{usuario.username}</strong><small>{rol}</small></span>
+                <span className="profile-chevron" aria-hidden="true" />
               </button>
+              {profileMenuOpen && <nav className="profile-menu" aria-label="Opciones del perfil">
+                <button type="button" onClick={() => { setProfileMenuOpen(false); void onLogout(); }} disabled={cerrandoSesion}><NavigationIcon kind="close" /> {cerrandoSesion ? 'Cerrando sesión...' : 'Cerrar sesión'}</button>
+              </nav>}
             </div>
           ) : (
-            <span className="stage-label">{presentation.stage}</span>
+            <div ref={profileWrapRef} className="profile-menu-wrap" onBlur={event => { const next = event.relatedTarget; if (!(next instanceof Node) || !event.currentTarget.contains(next)) setProfileMenuOpen(false); }}>
+              <button ref={profileTriggerRef} className="profile-trigger" type="button" aria-haspopup="true" aria-expanded={profileMenuOpen} aria-label="Abrir opciones de acceso" onClick={() => setProfileMenuOpen((open) => !open)}>
+                <span className="profile-avatar profile-avatar--guest"><NavigationIcon kind="usuarios" /></span>
+              </button>
+              {profileMenuOpen && <nav className="profile-menu" aria-label="Opciones de acceso">
+                <a href="#/usuarios" onClick={() => setProfileMenuOpen(false)}><NavigationIcon kind="usuarios" /> Iniciar sesión</a>
+              </nav>}
+            </div>
           )}
         </header>
 

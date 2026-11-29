@@ -1,7 +1,7 @@
 #requires -Version 5.1
 <#
 .SYNOPSIS
-Arranca el backend local con autenticacion SQLite y LKG JSON opt-in.
+Arranca el backend local con autenticacion SQLite y LKG JSON habilitado por defecto.
 .DESCRIPTION
 No compila, instala, abre el frontend, consulta APIs ni importa snapshots de laboratorio.
 Preparar previamente el JAR mediante Maven offline, con autorizacion independiente.
@@ -9,7 +9,7 @@ Preparar previamente el JAR mediante Maven offline, con autorizacion independien
 La credencial se entrega al entorno del hijo Java, nunca al entorno padre o argumentos.
 -InicializarUsuarios pide las dos contrasenas iniciales mediante entrada oculta.
 Solo crea usuarios inexistentes segun el inicializador actual; no cambia claves existentes.
-La base backend/ecoinvest_fallback.db debe existir con esquema valido. No se crea ni migra.
+La base del usuario .ecoinvest/local/usuarios.db debe existir con esquema valido. No se crea ni migra.
 Las consultas posteriores de usuarios al backend pueden contactar SENACE/BCRP.
 Ctrl+C termina el lanzador; finally espera al hijo y lo termina si sigue activo.
 No se eliminan snapshots. La terminacion forzada no equivale a un cierre graceful.
@@ -19,7 +19,7 @@ No se eliminan snapshots. La terminacion forzada no equivale a un cierre gracefu
 .\Iniciar-EcoInvestLocal.ps1 -Lkg -CargarSenace -InicializarUsuarios
 # Solo cuando faltan los usuarios iniciales; requiere autorizar escrituras de usuarios.
 .EXAMPLE
-.\Iniciar-EcoInvestLocal.ps1 -CargarSenace
+.\Iniciar-EcoInvestLocal.ps1 -Lkg:$false -CargarSenace
 # LKG desactivado; se conservan los JSON previos.
 .EXAMPLE
 .\Iniciar-EcoInvestLocal.ps1 -Lkg
@@ -28,7 +28,7 @@ No se eliminan snapshots. La terminacion forzada no equivale a un cierre gracefu
 #>
 [CmdletBinding()]
 param(
-    [switch]$Lkg,
+    [switch]$Lkg = $true,
     [switch]$CargarSenace,
     [switch]$InicializarUsuarios,
     [string]$SnapshotDir,
@@ -76,8 +76,12 @@ function Assert-LocalProfile([string]$Text) {
         Where-Object { $_.Length -gt 0 }) -join "`n"
     $expected = @(
         'server:', 'address: 127.0.0.1', 'port: 8081', 'spring:', 'datasource:',
-        'url: jdbc:sqlite:${ECOINVEST_AUTH_DB_PATH}', 'driver-class-name: org.sqlite.JDBC',
-        'jpa:', 'open-in-view: false', 'hibernate:', 'ddl-auto: validate'
+        'url: jdbc:sqlite:${ECOINVEST_AUTH_DB_PATH:${user.home}/.ecoinvest/local/usuarios.db}', 'driver-class-name: org.sqlite.JDBC',
+        'jpa:', 'open-in-view: false', 'hibernate:', 'ddl-auto: validate',
+        'ecoinvest:', 'snapshots:', 'enabled: true',
+        'directory: ${ECOINVEST_SNAPSHOT_DIR:${user.home}/.ecoinvest/local/snapshots}',
+        'senace-stale-after: PT24H', 'senace-max-age: P90D',
+        'bcrp-stale-after: P7D', 'bcrp-max-age: P365D'
     ) -join "`n"
     if ($actual -cne $expected) { Fail-Local 'PERFIL_LOCAL_CAMBIO: requiere revision antes de arrancar' }
 }
@@ -143,7 +147,9 @@ function Assert-ProductionJar([string]$Jar) {
 
 function Resolve-SnapshotDirectory([string]$Requested) {
     $ignoredRoot = [IO.Path]::GetFullPath((Join-Path $backendRoot 'snapshots'))
-    if ([string]::IsNullOrWhiteSpace($Requested)) { $Requested = Join-Path $ignoredRoot 'real-local' }
+    if ([string]::IsNullOrWhiteSpace($Requested)) {
+        $Requested = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.ecoinvest\local\snapshots'
+    }
     if ($Requested -notmatch '^[A-Za-z]:[\\/]' -or $Requested -match '["\x00-\x1f]') {
         Fail-Local 'SNAPSHOT_DIR_DEBE_SER_RUTA_LOCAL_ABSOLUTA'
     }
@@ -312,10 +318,10 @@ try {
     $jarPath = Join-Path $backendRoot 'target\soa-0.0.1-SNAPSHOT.jar'
     Assert-ProductionJar $jarPath
     $snapshotPath = Resolve-SnapshotDirectory $SnapshotDir
-    $authDatabasePath = Join-Path $backendRoot 'ecoinvest_fallback.db'
+    $authDatabasePath = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.ecoinvest\local\usuarios.db'
     Assert-NoReparsePoint $authDatabasePath
     if (-not [IO.File]::Exists($authDatabasePath)) {
-        Fail-Local 'BASE_USUARIOS_AUSENTE_EN_BACKEND: no se crea ni selecciona otra base automaticamente'
+        Fail-Local 'BASE_USUARIOS_LOCAL_AUSENTE: no se crea ni selecciona otra base automaticamente'
     }
     if (@([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners() |
             Where-Object { $_.Port -eq 8081 }).Count -gt 0) { Fail-Local 'PUERTO_8081_OCUPADO: no se detienen procesos ajenos' }
@@ -355,7 +361,7 @@ try {
         $startInfo.EnvironmentVariables['SENACE_AUTH_KEY'] = $senaceValues['SENACE_AUTH_KEY']
     }
     Write-Host 'EcoInvest real local: Oracle JDK 17.0.12; perfil unico local-auth; bind 127.0.0.1:8081.'
-    Write-Host 'Autenticacion: SQLite backend/ecoinvest_fallback.db; esquema validate, sin actualizacion automatica.'
+    Write-Host 'Autenticacion: SQLite del usuario .ecoinvest/local/usuarios.db, fuera de Git; esquema validate.'
     Write-Host ('Usuarios iniciales: ' + $(if ($InicializarUsuarios) { 'claves suministradas solo al hijo Java; no se cambian usuarios existentes.' } else { 'sin claves iniciales; si falta un usuario, reiniciar con -InicializarUsuarios.' }))
     Write-Host ('LKG: ' + $(if ($Lkg) { 'HABILITADO; SENACE PT24H/P90D, BCRP P7D/P365D.' } else { 'DESACTIVADO; JSON existentes conservados.' }))
     if ($Lkg) { Write-Host ('Directorio JSON: ' + $snapshotPath + '; publicacion atomica pendiente de una escritura SAVED.') }

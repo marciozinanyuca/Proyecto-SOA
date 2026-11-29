@@ -21,7 +21,8 @@ import org.springframework.core.env.Environment;
 public class SnapshotConfiguration {
     @Bean
     SnapshotProperties snapshotProperties(Environment env) {
-        return new SnapshotProperties(Path.of(env.getProperty("ECOINVEST_SNAPSHOT_DIR", "snapshots")),
+        return new SnapshotProperties(Path.of(env.getProperty("ecoinvest.snapshots.directory",
+                        env.getProperty("ECOINVEST_SNAPSHOT_DIR", "snapshots"))),
                 env.getProperty("ecoinvest.snapshots.max-file-bytes", Long.class, 16L * 1024 * 1024),
                 age(env, "senace-stale-after"), age(env, "senace-max-age"),
                 age(env, "bcrp-stale-after"), age(env, "bcrp-max-age"));
