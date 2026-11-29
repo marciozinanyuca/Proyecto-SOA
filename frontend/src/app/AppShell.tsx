@@ -9,6 +9,8 @@ import type { NavigationItem } from './navigation';
 import { sourcePresentation } from '../api/source';
 import type { SourceConfig } from '../api/source';
 import type { UsuarioSesion } from '../api/auth';
+import './SidebarCornerControls.css';
+import './AppShellHeader.css';
 
 function savedTheme(): 'light' | 'dark' {
   try { return window.localStorage.getItem('ecoinvest-theme') === 'dark' ? 'dark' : 'light'; }
@@ -137,6 +139,25 @@ export function AppShell({
 
         </div>
         <div className="sidebar-footer">
+          {usuario ? (
+            <div ref={profileWrapRef} className="profile-menu-wrap sidebar-profile-wrap" onBlur={event => { const next = event.relatedTarget; if (!(next instanceof Node) || !event.currentTarget.contains(next)) setProfileMenuOpen(false); }}>
+              <button ref={profileTriggerRef} className="profile-trigger" type="button" aria-haspopup="true" aria-expanded={profileMenuOpen} aria-label={`Perfil de ${usuario.username}, ${rol}`} onClick={() => setProfileMenuOpen((open) => !open)}>
+                <span className="profile-avatar" aria-hidden="true">{usuario.username.slice(0, 1).toLocaleUpperCase('es')}</span>
+              </button>
+              {profileMenuOpen && <nav className="profile-menu" aria-label="Opciones del perfil">
+                <button type="button" onClick={() => { setProfileMenuOpen(false); void onLogout(); }} disabled={cerrandoSesion}><NavigationIcon kind="close" /> {cerrandoSesion ? 'Cerrando sesión...' : 'Cerrar sesión'}</button>
+              </nav>}
+            </div>
+          ) : (
+            <div ref={profileWrapRef} className="profile-menu-wrap sidebar-profile-wrap" onBlur={event => { const next = event.relatedTarget; if (!(next instanceof Node) || !event.currentTarget.contains(next)) setProfileMenuOpen(false); }}>
+              <button ref={profileTriggerRef} className="profile-trigger" type="button" aria-haspopup="true" aria-expanded={profileMenuOpen} aria-label="Abrir opciones de acceso" onClick={() => setProfileMenuOpen((open) => !open)}>
+                <span className="profile-avatar profile-avatar--guest"><NavigationIcon kind="usuarios" /></span>
+              </button>
+              {profileMenuOpen && <nav className="profile-menu" aria-label="Opciones de acceso">
+                <a href="#/usuarios" onClick={() => setProfileMenuOpen(false)}><NavigationIcon kind="usuarios" /> Iniciar sesión</a>
+              </nav>}
+            </div>
+          )}
           <button className="theme-toggle" type="button" aria-pressed={theme === 'dark'} aria-label={`Cambiar a modo ${theme === 'dark' ? 'claro' : 'oscuro'}`} onClick={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}>
             <NavigationIcon kind="sun" />
             <span>Modo <strong>{theme === 'dark' ? 'Oscuro' : 'Claro'}</strong></span>
@@ -149,7 +170,7 @@ export function AppShell({
           <p className="page-title">{page?.label ?? 'EcoInvest'}</p>
 
           <div className="source-group" aria-label={presentation.entitiesLabel}>
-            <div className="source-label">
+            <a className="source-label source-label--link" href="https://www.bcrp.gob.pe/" target="_blank" rel="noopener noreferrer" aria-label="Abrir el sitio oficial del Banco Central de Reserva del Perú en una pestaña nueva">
               <img
                 className="source-logo source-logo--bcrp"
                 src={bcrpLogo}
@@ -159,11 +180,11 @@ export function AppShell({
                 <strong>BCRP</strong>
                 <span>DATOS<br />MACROECONÓMICOS</span>
               </div>
-            </div>
+            </a>
 
             <span className="source-divider" aria-hidden="true" />
 
-            <div className="source-label source-label--senace">
+            <a className="source-label source-label--senace source-label--link" href="https://www.gob.pe/senace" target="_blank" rel="noopener noreferrer" aria-label="Abrir el sitio oficial del SENACE en una pestaña nueva">
               <img
                 className="source-logo source-logo--senace"
                 src={senaceLogo}
@@ -173,30 +194,9 @@ export function AppShell({
                 <strong>SENACE</strong>
                 <span>INFORMACIÓN<br />AMBIENTAL</span>
               </div>
-            </div>
+            </a>
           </div>
 
-          {usuario ? (
-            <div ref={profileWrapRef} className="profile-menu-wrap" onBlur={event => { const next = event.relatedTarget; if (!(next instanceof Node) || !event.currentTarget.contains(next)) setProfileMenuOpen(false); }}>
-              <button ref={profileTriggerRef} className="profile-trigger" type="button" aria-haspopup="true" aria-expanded={profileMenuOpen} aria-label={`Perfil de ${usuario.username}, ${rol}`} onClick={() => setProfileMenuOpen((open) => !open)}>
-                <span className="profile-avatar" aria-hidden="true">{usuario.username.slice(0, 1).toLocaleUpperCase('es')}</span>
-                <span className="profile-identity"><strong>{usuario.username}</strong><small>{rol}</small></span>
-                <span className="profile-chevron" aria-hidden="true" />
-              </button>
-              {profileMenuOpen && <nav className="profile-menu" aria-label="Opciones del perfil">
-                <button type="button" onClick={() => { setProfileMenuOpen(false); void onLogout(); }} disabled={cerrandoSesion}><NavigationIcon kind="close" /> {cerrandoSesion ? 'Cerrando sesión...' : 'Cerrar sesión'}</button>
-              </nav>}
-            </div>
-          ) : (
-            <div ref={profileWrapRef} className="profile-menu-wrap" onBlur={event => { const next = event.relatedTarget; if (!(next instanceof Node) || !event.currentTarget.contains(next)) setProfileMenuOpen(false); }}>
-              <button ref={profileTriggerRef} className="profile-trigger" type="button" aria-haspopup="true" aria-expanded={profileMenuOpen} aria-label="Abrir opciones de acceso" onClick={() => setProfileMenuOpen((open) => !open)}>
-                <span className="profile-avatar profile-avatar--guest"><NavigationIcon kind="usuarios" /></span>
-              </button>
-              {profileMenuOpen && <nav className="profile-menu" aria-label="Opciones de acceso">
-                <a href="#/usuarios" onClick={() => setProfileMenuOpen(false)}><NavigationIcon kind="usuarios" /> Iniciar sesión</a>
-              </nav>}
-            </div>
-          )}
         </header>
 
         {children}
