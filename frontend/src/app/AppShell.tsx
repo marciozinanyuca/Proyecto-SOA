@@ -160,7 +160,7 @@ export function AppShell({
           )}
           <button className="theme-toggle" type="button" aria-pressed={theme === 'dark'} aria-label={`Cambiar a modo ${theme === 'dark' ? 'claro' : 'oscuro'}`} onClick={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}>
             <NavigationIcon kind="sun" />
-            <span>Modo <strong>{theme === 'dark' ? 'Oscuro' : 'Claro'}</strong></span>
+            <span>Modo <strong>{theme === 'dark' ? 'Claro' : 'Oscuro'}</strong></span>
           </button>
         </div>
       </aside>
